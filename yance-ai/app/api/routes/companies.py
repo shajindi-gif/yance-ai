@@ -22,6 +22,8 @@ from app.services.company_profiles import (
     profile_completeness,
     publish_company_profile,
 )
+from app.services.enterprise.flags import effective_flags
+from app.services.qualifications.checkup import run_checkup
 
 router = APIRouter(prefix="/companies", tags=["company"])
 
@@ -104,6 +106,30 @@ def get_company_profile(
     db.commit()
     db.refresh(profile)
     return profile
+
+
+@router.get("/{company_id}/qualification-checkup")
+def get_qualification_checkup(
+    company_id: UUID,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Free self-check against verbatim policy text; never an eligibility decision."""
+    if not effective_flags(db, principal.tenant_id).get("qualification_checkup", False):
+        raise HTTPException(status_code=404, detail="Not found")
+    company = _tenant_company(db, company_id, principal.tenant_id)
+    profile = get_or_create_company_profile(db, company)
+    db.commit()
+    result = run_checkup(db, tenant_id=principal.tenant_id, profile=profile.draft_json or {})
+    record_event(
+        db,
+        tenant_id=principal.tenant_id,
+        user_id=principal.user.id,
+        name="qualification_checkup_viewed",
+        properties={"company_id": str(company.id)},
+    )
+    db.commit()
+    return {"company_id": str(company.id), "profile_status": profile.status, **result}
 
 
 @router.put("/{company_id}/profile", response_model=CompanyProfileOut)

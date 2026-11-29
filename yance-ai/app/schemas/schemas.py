@@ -133,6 +133,13 @@ class CompanyProfileData(BaseModel):
     core_products: list[str] = Field(default_factory=list, max_length=100)
     rd_summary: str | None = Field(default=None, max_length=4000)
     rd_expense_ratio: float | None = Field(default=None, ge=0, le=100)
+    # Phase B qualification self-check and expiry tracking (all optional).
+    tech_staff_ratio: float | None = Field(default=None, ge=0, le=100)
+    high_tech_revenue_ratio: float | None = Field(default=None, ge=0, le=100)
+    total_assets: float | None = Field(default=None, ge=0)
+    rd_expense_amount: float | None = Field(default=None, ge=0)
+    high_tech_certified_at: date | None = None
+    specialized_sme_certified_at: date | None = None
     talent_summary: str | None = Field(default=None, max_length=4000)
     projects: list[str] = Field(default_factory=list, max_length=100)
     current_needs: list[str] = Field(default_factory=list, max_length=100)
