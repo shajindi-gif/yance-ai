@@ -9,6 +9,7 @@ import { InlineAlert } from "@/components/ui/InlineAlert";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import AppShell from "@/components/workspace/AppShell";
+import AnnualRoadmap from "@/components/workspace/AnnualRoadmap";
 import QualificationCheckup from "@/components/workspace/QualificationCheckup";
 import flow from "@/components/workspace/CoreWorkflow.module.css";
 import content from "@/components/workspace/WorkspaceContent.module.css";
@@ -489,6 +490,7 @@ export default function CompanyProfilePage() {
       </section>
 
       <QualificationCheckup companyId={companyId} refreshKey={checkupKey} />
+      <AnnualRoadmap companyId={companyId} refreshKey={checkupKey} />
 
       <section className={content.section}>
         <div className={content.sectionHeading}>

@@ -400,6 +400,25 @@ export interface QualificationResult {
   notes: string[];
 }
 
+export type RoadmapSource = 'internal' | 'official' | 'estimated' | 'suggested';
+
+export interface RoadmapItem {
+  date: string;
+  kind: 'application_due' | 'milestone' | 'policy_deadline' | 'renewal_prep' | 'qualification_expiry';
+  source: RoadmapSource;
+  title: string;
+  detail: string;
+  entity_type: string | null;
+  entity_id: string | null;
+}
+
+export interface AnnualRoadmap {
+  company_id: string;
+  generated_on: string;
+  horizon_end: string;
+  items: RoadmapItem[];
+}
+
 export interface PolicyChangeField {
   field: string;
   label: string;
@@ -1444,6 +1463,15 @@ class ApiClient {
   async getQualificationCheckup(companyId: string): Promise<QualificationCheckup | null> {
     try {
       return await this.request<QualificationCheckup>(`/companies/${companyId}/qualification-checkup`);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Not found') return null;
+      throw error;
+    }
+  }
+
+  async getAnnualRoadmap(companyId: string): Promise<AnnualRoadmap | null> {
+    try {
+      return await this.request<AnnualRoadmap>(`/companies/${encodeURIComponent(companyId)}/annual-roadmap`);
     } catch (error) {
       if (error instanceof Error && error.message === 'Not found') return null;
       throw error;
