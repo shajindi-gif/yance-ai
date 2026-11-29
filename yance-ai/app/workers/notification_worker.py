@@ -11,6 +11,7 @@ from app.core.db import SessionLocal
 from app.core.logging import configure_logging
 from app.services.notifications.deadlines import scan_deadlines
 from app.services.notifications.email import dispatch_deadline_emails
+from app.services.qualifications.reminders import scan_qualification_expiry
 
 
 def main() -> int:
@@ -30,6 +31,7 @@ def main() -> int:
             with SessionLocal() as db:
                 if monotonic() - last_sweep >= 3600:
                     scan_deadlines(db)
+                    scan_qualification_expiry(db)
                     last_sweep = monotonic()
                 # Keep the shutdown window bounded to one adapter call per cycle.
                 dispatch_deadline_emails(db, limit=1)
