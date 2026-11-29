@@ -116,6 +116,9 @@ def _fmt(value: float, unit: str) -> str:
     return f"{shown}{unit}" if unit == "%" else f"{shown} {unit}".strip()
 
 
+NO_SOURCE_TEXT = "政策库尚未收录这份认定办法的可用原文，本条不做判断"
+
+
 def _judge(criterion: Criterion, profile: dict[str, Any], content: str | None, today: date):
     """Returns (status, reason, source, facts)."""
     if criterion.kind == "rd_tiered":
@@ -127,7 +130,8 @@ def _judge(criterion: Criterion, profile: dict[str, Any], content: str | None, t
         ceiling, minimum, anchor = next(t for t in criterion.tiers if t[0] is None or revenue <= t[0])
         source = _source(content, anchor)
         if source is None:
-            return "source_unverified", "政策原文中未找到对应档位的比例要求，本条不做判断", None, facts
+            reason = NO_SOURCE_TEXT if not content else "政策原文中未找到对应档位的比例要求，本条不做判断"
+            return "source_unverified", reason, None, facts
         if ratio is None:
             return "missing_info", f"按年营收 {_fmt(revenue, '元')} 适用不低于 {minimum:g}% 的要求，但缺少研发费用占比", source, facts
         verdict = "met" if ratio >= minimum else "gap"
@@ -140,7 +144,8 @@ def _judge(criterion: Criterion, profile: dict[str, Any], content: str | None, t
     value = profile.get(criterion.fact) if criterion.fact else None
     facts = {criterion.fact: value} if criterion.fact else {}
     if source is None:
-        return "source_unverified", "政策原文中未找到该条件的原文，本条不做判断", None, facts
+        reason = NO_SOURCE_TEXT if not content else "政策原文中未找到该条件的原文，本条不做判断"
+        return "source_unverified", reason, None, facts
     if criterion.kind == "manual":
         return "needs_review", "需要结合企业材料人工判断，无法仅凭画像数据确认", source, facts
     if criterion.kind == "listed_items":

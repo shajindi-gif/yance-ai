@@ -123,6 +123,7 @@ def test_criteria_are_judged_only_against_verified_source_text():
         assert qualification["source_status"] == "policy_not_found"
         assert {item["status"] for item in qualification["criteria"]} == {"source_unverified"}
         assert all(item["source"] is None for item in qualification["criteria"])
+        assert all("尚未收录" in item["reason"] for item in qualification["criteria"])
 
 
 def test_missing_anchor_is_not_judged_even_when_figures_look_fine():
