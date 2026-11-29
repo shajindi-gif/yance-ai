@@ -428,6 +428,21 @@ def get_opportunity(
     }
 
 
+@router.get("/opportunities/{opportunity_id}/policy-changes")
+def get_opportunity_policy_changes(
+    opportunity_id: UUID,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Sentence diff between the policy version this opportunity was matched on and the latest one."""
+    from app.services.policy_watch.changes import opportunity_change, serialize_change
+
+    opportunity = require_tenant_resource(
+        db, Opportunity, opportunity_id, principal.tenant_id, "Opportunity"
+    )
+    return serialize_change(opportunity_change(db, opportunity))
+
+
 @router.post("/opportunities/{opportunity_id}/opened", status_code=204)
 def record_opportunity_opened(
     opportunity_id: UUID,

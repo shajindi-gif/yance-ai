@@ -11,6 +11,7 @@ from app.core.db import SessionLocal
 from app.core.logging import configure_logging
 from app.services.notifications.deadlines import scan_deadlines
 from app.services.notifications.email import dispatch_deadline_emails
+from app.services.policy_watch.changes import scan_policy_changes
 from app.services.qualifications.reminders import scan_qualification_expiry
 
 
@@ -31,7 +32,12 @@ def main() -> int:
             with SessionLocal() as db:
                 if monotonic() - last_sweep >= 3600:
                     scan_deadlines(db)
-                    scan_qualification_expiry(db)
+                    for scan in (scan_qualification_expiry, scan_policy_changes):
+                        try:
+                            scan(db)
+                        except Exception:  # noqa: BLE001 - one failing scan must not stop e-mails
+                            db.rollback()
+                            logger.warning("tracking_scan_failed", scan=scan.__name__)
                     last_sweep = monotonic()
                 # Keep the shutdown window bounded to one adapter call per cycle.
                 dispatch_deadline_emails(db, limit=1)

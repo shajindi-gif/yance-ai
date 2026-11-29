@@ -550,6 +550,13 @@ async def run_agent_worker(*, poll_seconds: float | None = None, once: bool = Fa
                         except Exception:  # noqa: BLE001 - must not block deadline e-mails
                             db.rollback()
                             logger.warning("qualification_expiry_scan_failed")
+                        try:
+                            from app.services.policy_watch.changes import scan_policy_changes
+
+                            scan_policy_changes(db)
+                        except Exception:  # noqa: BLE001 - must not block deadline e-mails
+                            db.rollback()
+                            logger.warning("policy_change_scan_failed")
                         dispatch_deadline_emails(db)
                 except Exception:  # noqa: BLE001 - notifications must never kill the worker
                     pass
