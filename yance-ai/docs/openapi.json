@@ -10790,6 +10790,73 @@
         ]
       }
     },
+    "/api/v1/companies/{company_id}/annual-roadmap": {
+      "get": {
+        "description": "Next 12 months of dates already on record for this company, each labelled with its source.",
+        "operationId": "get_annual_roadmap_api_v1_companies__company_id__annual_roadmap_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Annual Roadmap Api V1 Companies  Company Id  Annual Roadmap Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Annual Roadmap",
+        "tags": [
+          "company"
+        ]
+      }
+    },
     "/api/v1/companies/{company_id}/profile": {
       "get": {
         "operationId": "get_company_profile_api_v1_companies__company_id__profile_get",

@@ -132,6 +132,23 @@ def get_qualification_checkup(
     return {"company_id": str(company.id), "profile_status": profile.status, **result}
 
 
+@router.get("/{company_id}/annual-roadmap")
+def get_annual_roadmap(
+    company_id: UUID,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Next 12 months of dates already on record for this company, each labelled with its source."""
+    from app.services.qualifications.roadmap import build_roadmap
+
+    if not effective_flags(db, principal.tenant_id).get("qualification_checkup", False):
+        raise HTTPException(status_code=404, detail="Not found")
+    company = _tenant_company(db, company_id, principal.tenant_id)
+    profile = get_or_create_company_profile(db, company)
+    db.commit()
+    return {"company_id": str(company.id), **build_roadmap(db, company=company, profile=profile.draft_json or {})}
+
+
 @router.put("/{company_id}/profile", response_model=CompanyProfileOut)
 def update_company_profile(
     company_id: UUID,
