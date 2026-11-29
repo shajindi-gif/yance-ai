@@ -237,7 +237,8 @@
 .evidenceQuote {
   margin: 14px 0 0;
   border-left: 3px solid var(--teal);
-  background: var(--ink);
+  /* Was var(--ink) (#252724): dark text on a near-black block made quotes unreadable. */
+  background: var(--paper);
   padding: 13px 15px;
 }
 
