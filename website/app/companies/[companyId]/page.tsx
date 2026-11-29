@@ -9,6 +9,7 @@ import { InlineAlert } from "@/components/ui/InlineAlert";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import AppShell from "@/components/workspace/AppShell";
+import QualificationCheckup from "@/components/workspace/QualificationCheckup";
 import flow from "@/components/workspace/CoreWorkflow.module.css";
 import content from "@/components/workspace/WorkspaceContent.module.css";
 import api, {
@@ -37,10 +38,25 @@ const EMPTY_PROFILE: CompanyProfileData = {
   core_products: [],
   rd_summary: null,
   rd_expense_ratio: null,
+  tech_staff_ratio: null,
+  high_tech_revenue_ratio: null,
+  total_assets: null,
+  rd_expense_amount: null,
+  high_tech_certified_at: null,
+  specialized_sme_certified_at: null,
   talent_summary: null,
   projects: [],
   current_needs: [],
 };
+
+const QUALIFICATION_FIELDS = [
+  "tech_staff_ratio",
+  "high_tech_revenue_ratio",
+  "total_assets",
+  "rd_expense_amount",
+  "high_tech_certified_at",
+  "specialized_sme_certified_at",
+] as const;
 
 const STEPS = [
   { id: "basic", label: "基本信息", hint: "行业、地域与规模" },
@@ -93,6 +109,7 @@ export default function CompanyProfilePage() {
   const [error, setError] = useState("");
   const [supportsDistrict, setSupportsDistrict] = useState(false);
   const [step, setStep] = useState<StepId>("basic");
+  const [checkupKey, setCheckupKey] = useState(0);
 
   const load = async () => {
     const [companyResult, profileResult, versionResult, capabilities] = await Promise.all([
@@ -138,11 +155,16 @@ export default function CompanyProfilePage() {
   };
 
   const profilePayload = (): CompanyProfileData => {
-    if (supportsDistrict) return draft;
+    // Qualification fields are newer than some API builds, whose profile schema rejects
+    // unknown keys: send them only when filled so saving keeps working either way.
+    const payload = { ...draft };
+    for (const key of QUALIFICATION_FIELDS) {
+      if (payload[key] === null || payload[key] === undefined) delete payload[key];
+    }
+    if (supportsDistrict) return payload;
     if (draft.district) throw new Error("暂未确认服务端支持区县字段，为保留已有资料，请刷新后重试。");
-    const legacy = { ...draft };
-    delete legacy.district;
-    return legacy;
+    delete payload.district;
+    return payload;
   };
 
   const save = async () => {
@@ -153,6 +175,7 @@ export default function CompanyProfilePage() {
       const result = await api.updateCompanyProfile(companyId, profilePayload());
       setProfile(result);
       setMessage(`本步草稿已保存，完整度 ${result.completeness_score}%`);
+      setCheckupKey((value) => value + 1);
       return result;
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "画像保存失败");
@@ -178,6 +201,7 @@ export default function CompanyProfilePage() {
       const version = await api.publishCompanyProfile(companyId);
       await load();
       setMessage(`企业画像 V${version.version} 已发布。可前往问衍策或开始政策扫描。`);
+      setCheckupKey((value) => value + 1);
     } catch (publishError) {
       setError(publishError instanceof Error ? publishError.message : "画像发布失败");
     } finally {
@@ -353,6 +377,10 @@ export default function CompanyProfilePage() {
                 <input id="profile-revenue" type="number" min="0" value={draft.annual_revenue ?? ""} onChange={(event) => setValue("annual_revenue", event.target.value === "" ? null : Number(event.target.value))} />
               </div>
               <div className={flow.field}>
+                <label htmlFor="profile-assets">资产总额（元）</label>
+                <input id="profile-assets" type="number" min="0" value={draft.total_assets ?? ""} onChange={(event) => setValue("total_assets", event.target.value === "" ? null : Number(event.target.value))} />
+              </div>
+              <div className={flow.field}>
                 <label htmlFor="profile-funding">融资阶段</label>
                 <input id="profile-funding" value={draft.funding_stage || ""} onChange={(event) => setValue("funding_stage", event.target.value || null)} placeholder="如：A 轮 / 未融资" />
               </div>
@@ -373,6 +401,14 @@ export default function CompanyProfilePage() {
                   </select>
                 </div>
               ))}
+              <div className={flow.field}>
+                <label htmlFor="profile-high-tech-certified">高企证书发证日期</label>
+                <input id="profile-high-tech-certified" type="date" value={draft.high_tech_certified_at || ""} onChange={(event) => setValue("high_tech_certified_at", event.target.value || null)} />
+              </div>
+              <div className={flow.field}>
+                <label htmlFor="profile-srdi-certified">专精特新认定日期</label>
+                <input id="profile-srdi-certified" type="date" value={draft.specialized_sme_certified_at || ""} onChange={(event) => setValue("specialized_sme_certified_at", event.target.value || null)} />
+              </div>
             </>
           )}
 
@@ -381,6 +417,18 @@ export default function CompanyProfilePage() {
               <div className={flow.field}>
                 <label htmlFor="profile-rd-ratio">研发费用占比（%）</label>
                 <input id="profile-rd-ratio" type="number" min="0" max="100" step="0.1" value={draft.rd_expense_ratio ?? ""} onChange={(event) => setValue("rd_expense_ratio", event.target.value === "" ? null : Number(event.target.value))} />
+              </div>
+              <div className={flow.field}>
+                <label htmlFor="profile-rd-amount">上年度研发费用总额（元）</label>
+                <input id="profile-rd-amount" type="number" min="0" value={draft.rd_expense_amount ?? ""} onChange={(event) => setValue("rd_expense_amount", event.target.value === "" ? null : Number(event.target.value))} />
+              </div>
+              <div className={flow.field}>
+                <label htmlFor="profile-tech-staff">科技人员占职工总数比例（%）</label>
+                <input id="profile-tech-staff" type="number" min="0" max="100" step="0.1" value={draft.tech_staff_ratio ?? ""} onChange={(event) => setValue("tech_staff_ratio", event.target.value === "" ? null : Number(event.target.value))} />
+              </div>
+              <div className={flow.field}>
+                <label htmlFor="profile-high-tech-revenue">高新技术产品（服务）收入占比（%）</label>
+                <input id="profile-high-tech-revenue" type="number" min="0" max="100" step="0.1" value={draft.high_tech_revenue_ratio ?? ""} onChange={(event) => setValue("high_tech_revenue_ratio", event.target.value === "" ? null : Number(event.target.value))} />
               </div>
               <div className={flow.fieldWide}>
                 <label htmlFor="profile-ip">知识产权（每行一项）</label>
@@ -439,6 +487,8 @@ export default function CompanyProfilePage() {
           <ButtonLink href="/opportunities" variant="secondary">去看机会</ButtonLink>
         </div>
       </section>
+
+      <QualificationCheckup companyId={companyId} refreshKey={checkupKey} />
 
       <section className={content.section}>
         <div className={content.sectionHeading}>

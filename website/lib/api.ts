@@ -365,9 +365,46 @@ export interface CompanyProfileData {
   core_products: string[];
   rd_summary: string | null;
   rd_expense_ratio: number | null;
+  tech_staff_ratio?: number | null;
+  high_tech_revenue_ratio?: number | null;
+  total_assets?: number | null;
+  rd_expense_amount?: number | null;
+  high_tech_certified_at?: string | null;
+  specialized_sme_certified_at?: string | null;
   talent_summary: string | null;
   projects: string[];
   current_needs: string[];
+}
+
+export type CheckupStatus = 'met' | 'gap' | 'missing_info' | 'needs_review' | 'source_unverified';
+
+export interface QualificationCriterion {
+  key: string;
+  name: string;
+  status: CheckupStatus;
+  reason: string;
+  source: { anchor: string; quote: string; char_start: number; char_end: number } | null;
+}
+
+export interface QualificationResult {
+  key: string;
+  name: string;
+  reference: string;
+  source_status: 'verified' | 'policy_not_found' | 'integrity_failed';
+  policy: { id: string; title: string; version: number; source_url: string | null } | null;
+  held: boolean;
+  certified_at: string | null;
+  estimated_expiry: string | null;
+  criteria: QualificationCriterion[];
+  counts: Partial<Record<CheckupStatus, number>>;
+  notes: string[];
+}
+
+export interface QualificationCheckup {
+  company_id: string;
+  disclaimer: string;
+  generated_on: string;
+  qualifications: QualificationResult[];
 }
 
 export interface CompanyProfile {
@@ -1384,6 +1421,16 @@ class ApiClient {
       `/companies/${encodeURIComponent(companyId)}/profile/publish`,
       { method: 'POST' },
     );
+  }
+
+  /** Free self-check; null when the feature is not switched on for this workspace. */
+  async getQualificationCheckup(companyId: string): Promise<QualificationCheckup | null> {
+    try {
+      return await this.request<QualificationCheckup>(`/companies/${companyId}/qualification-checkup`);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Not found') return null;
+      throw error;
+    }
   }
 
   async getCompanyProfileVersions(companyId: string): Promise<CompanyProfileVersion[]> {
