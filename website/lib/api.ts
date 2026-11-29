@@ -400,6 +400,23 @@ export interface QualificationResult {
   notes: string[];
 }
 
+export interface PolicyChangeField {
+  field: string;
+  label: string;
+  old: string | null;
+  new: string | null;
+}
+
+export interface PolicyChange {
+  changed: boolean;
+  tracked_version: number | null;
+  latest_version: number | null;
+  latest_version_id?: string;
+  latest_published_on?: string | null;
+  source_url?: string | null;
+  diff: { added: string[]; removed: string[]; fields: PolicyChangeField[]; truncated: boolean } | null;
+}
+
 export interface QualificationCheckup {
   company_id: string;
   disclaimer: string;
@@ -1546,6 +1563,10 @@ class ApiClient {
 
   async getOpportunity(opportunityId: string): Promise<Opportunity> {
     return this.request<Opportunity>(`/opportunities/${encodeURIComponent(opportunityId)}`);
+  }
+
+  async getOpportunityPolicyChanges(opportunityId: string): Promise<PolicyChange> {
+    return this.request<PolicyChange>(`/opportunities/${encodeURIComponent(opportunityId)}/policy-changes`);
   }
 
   async getApplications(): Promise<ApplicationSummary[]> {

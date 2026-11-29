@@ -10,6 +10,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import AppShell from "@/components/workspace/AppShell";
 import flow from "@/components/workspace/CoreWorkflow.module.css";
+import PolicyChangeNotice from "@/components/workspace/PolicyChangeNotice";
 import content from "@/components/workspace/WorkspaceContent.module.css";
 import api, { type Opportunity } from "@/lib/api";
 
@@ -144,6 +145,8 @@ export default function OpportunityDetailPage() {
       {result?.status === "NOT_ELIGIBLE" && (
         <InlineAlert tone="error">至少一项已核验硬门槛不满足。请查看逐条判断后再决定是否继续。</InlineAlert>
       )}
+
+      <PolicyChangeNotice opportunityId={opportunity.id} />
 
       <div className={flow.detailGrid}>
         <section className={content.card}>

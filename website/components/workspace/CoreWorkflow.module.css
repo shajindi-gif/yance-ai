@@ -724,3 +724,7 @@
 @media(max-width:700px) {
  .applicationMain { padding:16px 12px; }
 }
+
+.diffRemoved {
+  border-left-color: var(--error);
+}
