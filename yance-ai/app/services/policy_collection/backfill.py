@@ -36,12 +36,13 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.policy_collection import PolicySourceState
+from app.models.policy_collection import PolicyCollectionRun, PolicySourceState
 from app.services.policy_collection.catalog import Catalog, SourceDefinition
 from app.services.policy_collection.ops import (
     backlog_report,
@@ -50,7 +51,11 @@ from app.services.policy_collection.ops import (
     storage_guard,
 )
 from app.services.policy_collection.runner import CollectionLimits
-from app.services.policy_collection.service import RunReport, execute_source_run
+from app.services.policy_collection.service import (
+    RunReport,
+    execute_source_run,
+    resume_source,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -236,6 +241,11 @@ def run_batch(
         else prioritised_sources(catalog, db, limit=config.max_sources)
     )
 
+    # Fairness: no single source may own the whole queue. The old scheduler let
+    # one national source consume 56% of all runs for 1% of the output.
+    today = _batches_today(db)
+    quota = int(getattr(settings, "policy_collection_source_daily_batch_quota", 24) or 0)
+
     deadline = time.monotonic() + config.seconds_budget
     for source in candidates:
         if time.monotonic() > deadline:
@@ -246,6 +256,26 @@ def run_batch(
             break
         state = _state(db, source.source_id)
         cursor = read_cursor(state)
+        if quota and today.get(source.source_id, 0) >= quota:
+            report.skipped.append(
+                {
+                    "source_id": source.source_id,
+                    "reason": "daily_quota_reached",
+                    "detail": f"{today.get(source.source_id, 0)}/{quota} batches already run today",
+                }
+            )
+            continue
+        backoff_until = _backoff_until(cursor)
+        if backoff_until is not None and backoff_until > _utcnow():
+            report.skipped.append(
+                {
+                    "source_id": source.source_id,
+                    "reason": "failure_backoff",
+                    "detail": f"retry after {backoff_until.isoformat()} "
+                    f"(streak {cursor.get('failure_streak')})",
+                }
+            )
+            continue
         if cursor.get("exhausted"):
             report.skipped.append({"source_id": source.source_id, "reason": "archive_exhausted"})
             continue
@@ -268,9 +298,31 @@ def run_batch(
             )
             continue
         if state.paused:
-            report.skipped.append(
-                {"source_id": source.source_id, "reason": "source_paused", "detail": state.paused_reason}
+            # A paused source is not abandoned: probe it once a day. Networks heal
+            # and CMS platforms come back; without a probe the 21 auto-paused
+            # sources would stay dark forever and need a human to notice.
+            if not _paused_probe_due(state):
+                report.skipped.append(
+                    {"source_id": source.source_id, "reason": "source_paused", "detail": state.paused_reason}
+                )
+                continue
+            probe = _run_one(
+                db,
+                source,
+                state,
+                cursor,
+                config=config,
+                limits=limits,
+                dry_run=dry_run,
+                probe=True,
             )
+            report.sources.append(probe)
+            if not dry_run and probe.status in {"success", "partial", "no_update"}:
+                resume_source(db, source.source_id)
+                logger.info("%s recovered from pause after a successful probe", source.source_id)
+            if probe.stop_reason == "storage_full":
+                report.stop_reason = "storage_full"
+                break
             continue
 
         result = _run_one(
@@ -291,6 +343,63 @@ def run_batch(
     return report
 
 
+def _batches_today(db: Session) -> dict[str, int]:
+    """Backfill batches each source already spent during the current UTC day.
+
+    Without this the 5-minute scheduler happily re-enters the same national source
+    hundreds of times a day: 1437 runs in seven days produced 15 documents because
+    one source was re-reading the same screen over and over.
+    """
+    start = _utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = db.execute(
+        select(PolicyCollectionRun.source_id, func.count())
+        .where(
+            PolicyCollectionRun.trigger == "backfill",
+            PolicyCollectionRun.started_at >= start,
+        )
+        .group_by(PolicyCollectionRun.source_id)
+    ).all()
+    return {source_id: int(count) for source_id, count in rows}
+
+
+def _backoff_until(cursor: dict) -> datetime | None:
+    raw = cursor.get("next_attempt_at")
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(str(raw))
+    except ValueError:
+        return None
+
+
+def _apply_failure_backoff(cursor: dict) -> None:
+    """Exponential backoff for a failing source (30m, 1h, 2h ... capped at 12h)."""
+    streak = int(cursor.get("failure_streak", 0)) + 1
+    cursor["failure_streak"] = streak
+    base = float(getattr(settings, "policy_collection_failure_backoff_base_minutes", 30.0) or 30.0)
+    cap_hours = float(getattr(settings, "policy_collection_failure_backoff_max_hours", 12.0) or 12.0)
+    minutes = min(base * (2 ** (streak - 1)), cap_hours * 60.0)
+    cursor["next_attempt_at"] = (_utcnow() + timedelta(minutes=minutes)).isoformat()
+
+
+def _clear_failure_backoff(cursor: dict) -> None:
+    cursor.pop("failure_streak", None)
+    cursor.pop("next_attempt_at", None)
+
+
+def _paused_probe_due(state: PolicySourceState) -> bool:
+    """A paused source is still probed once a day: networks heal, sites come back."""
+    interval = float(getattr(settings, "policy_collection_paused_probe_interval_hours", 24.0) or 24.0)
+    if interval <= 0:
+        return False
+    last = state.last_check_at
+    if last is None:
+        return True
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=UTC)
+    return (_utcnow() - last) >= timedelta(hours=interval)
+
+
 def _run_one(
     db: Session,
     source: SourceDefinition,
@@ -300,6 +409,7 @@ def _run_one(
     config: BackfillConfig,
     limits: CollectionLimits | None,
     dry_run: bool,
+    probe: bool = False,
 ) -> SourceBackfillResult:
     start_page = max(1, int(cursor.get("page", 1)))
     result = SourceBackfillResult(
@@ -313,8 +423,8 @@ def _run_one(
         source,
         trigger="backfill",
         limits=limits,
-        max_items=config.docs_per_batch,
-        max_pages=config.pages_per_batch,
+        max_items=min(config.docs_per_batch, 4) if probe else config.docs_per_batch,
+        max_pages=1 if probe else config.pages_per_batch,
         start_page=start_page,
         dry_run=dry_run,
     )
@@ -400,6 +510,34 @@ def _run_one(
         result.stop_reason = "page_empty_unverified"
         return result
 
+    if outcome.error_kind in {"not_modified", "list_unchanged"}:
+        # The origin proved the entry list is unchanged (304 or identical links),
+        # so this window was never actually read. Moving the cursor here would
+        # skip pages that still hold history.
+        _clear_failure_backoff(cursor)
+        if not dry_run:
+            write_cursor(state, cursor)
+            db.commit()
+        result.stop_reason = outcome.error_kind
+        return result
+
+    if outcome.list_repeated_screens and result.pages_read > 1:
+        # Screens 1 and 2 of this batch were byte-identical: the column ignores the
+        # page number, so there is no deeper archive behind it. Parking it here is
+        # what stops the cursor walking to page 6000 for one document a week.
+        cursor["exhausted"] = True
+        cursor["page"] = 1
+        cursor["exhausted_reason"] = (
+            "site ignores the page parameter (identical screens); no deeper archive"
+        )
+        _clear_failure_backoff(cursor)
+        if not dry_run:
+            write_cursor(state, cursor)
+            db.commit()
+        result.exhausted = True
+        result.stop_reason = "archive_end_repeated_pages"
+        return result
+
     if outcome.ok and result.pages_read == 0:
         result.stop_reason = "no_page_read"
         return result
@@ -412,14 +550,39 @@ def _run_one(
         cursor.pop("gap_streak", None)
         cursor.pop("gap_reason", None)
         cursor.pop("backfill_blocked", None)
+        cursor.pop("exhausted_reason", None)
+        _clear_failure_backoff(cursor)
+        # Walking a finished archive must not run forever. A source that keeps
+        # returning screens with nothing new is parked instead of being re-read
+        # every five minutes until the heat death of the universe.
+        if result.documents_new or result.documents_changed:
+            cursor.pop("no_progress_streak", None)
+            stop_reason = "batch_complete"
+        else:
+            streak = int(cursor.get("no_progress_streak", 0)) + 1
+            cursor["no_progress_streak"] = streak
+            limit = int(getattr(settings, "policy_collection_no_progress_batch_limit", 8) or 0)
+            if limit and streak >= limit:
+                cursor["backfill_blocked"] = (
+                    f"{streak} consecutive batches found nothing new at page {start_page} "
+                    "(archive tail or dead index); reset with backfill-reset after review"
+                )
+                stop_reason = "parked_no_progress"
+            else:
+                stop_reason = "batch_complete_no_progress"
         if not dry_run:
             write_cursor(state, cursor)
             db.commit()
-        result.stop_reason = "batch_complete"
+        result.stop_reason = stop_reason
         return result
 
     # Source-level failure: keep the cursor where it is so a retry re-reads the
-    # same window (idempotent, no gap), and let health/backoff handle frequency.
+    # same window (idempotent, no gap), and back off exponentially instead of
+    # hammering an unreachable host every five minutes.
+    _apply_failure_backoff(cursor)
+    if not dry_run:
+        write_cursor(state, cursor)
+        db.commit()
     result.stop_reason = "source_error"
     return result
 

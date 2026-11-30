@@ -15,10 +15,11 @@ executing third-party JavaScript.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlencode, urljoin, urlparse
 
 from .catalog import SourceDefinition
@@ -51,13 +52,41 @@ class ListFetch:
     # Backfill uses it to tell "the archive really ended" apart from "the list
     # rule returned nothing", which must never be reported as an archive end.
     pages_available: int = 0
+    # Fingerprint of every screen actually read, in read order. A CMS that ignores
+    # the page number answers screen 6000 with the same links as screen 1; the
+    # digests are what lets the caller *prove* that instead of walking forever.
+    screen_digests: list[str] = field(default_factory=list)
+    # How many of those screens repeated a screen already seen in this batch.
+    repeated_screens: int = 0
+    # Validators returned by the first screen, so the next run can ask
+    # conditionally (If-None-Match / If-Modified-Since).
+    validators: dict[str, str] = field(default_factory=dict)
+    # The origin answered 304: nothing was downloaded because nothing changed.
+    not_modified: bool = False
+
+
+def screen_digest(entries: list[ListEntry]) -> str:
+    """Stable fingerprint of one list screen.
+
+    Only the links matter: titles/date hints are re-derived on every fetch and a
+    timestamp in the markup would make an unchanged screen look changed. Sorted so
+    order shifts (a new item at the top) still count as a change.
+    """
+    joined = "\n".join(sorted(entry.url for entry in entries))
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:32]
 
 
 class ListAdapter:
     name = "generic_list"
 
     def fetch(
-        self, fetcher, source: SourceDefinition, *, max_pages: int, start_page: int = 1
+        self,
+        fetcher,
+        source: SourceDefinition,
+        *,
+        max_pages: int,
+        start_page: int = 1,
+        conditional_headers: dict[str, str] | None = None,
     ) -> ListFetch:
         raise NotImplementedError
 
@@ -68,10 +97,21 @@ class GenericListAdapter(ListAdapter):
     name = "generic_list"
 
     def fetch(
-        self, fetcher, source: SourceDefinition, *, max_pages: int, start_page: int = 1
+        self,
+        fetcher,
+        source: SourceDefinition,
+        *,
+        max_pages: int,
+        start_page: int = 1,
+        conditional_headers: dict[str, str] | None = None,
     ) -> ListFetch:
         entries: list[ListEntry] = []
         seen: set[str] = set()
+        screens: list[str] = []
+        seen_screens: set[str] = set()
+        repeated = 0
+        validators: dict[str, str] = {}
+        stop_note: str | None = None
         pages = 0
         urls = [source.entry_url]
         start_page = max(1, start_page)
@@ -87,7 +127,26 @@ class GenericListAdapter(ListAdapter):
         while index < len(urls) and pages < page_cap:
             url = urls[index]
             index += 1
-            result = fetcher.get(url, purpose="list")
+            # Only the entry screen is asked conditionally: deeper screens are
+            # derived URLs whose validators are not stable across batches.
+            ask_conditionally = bool(conditional_headers) and pages == 0
+            result = fetcher.get(
+                url,
+                purpose="list",
+                extra_headers=conditional_headers if ask_conditionally else None,
+            )
+            if result.not_modified:
+                # The entry screen is byte-for-byte what we stored: there is
+                # nothing to paginate and nothing to download. Reporting this as a
+                # normal empty run would hide *why* nothing happened.
+                return ListFetch(
+                    entries=[],
+                    pages_fetched=1,
+                    adapter_used=self.name,
+                    note="list_not_modified",
+                    pages_available=declared_pages,
+                    not_modified=True,
+                )
             if not result.ok:
                 if pages == 0:
                     raise ListUnavailable(result)
@@ -131,11 +190,30 @@ class GenericListAdapter(ListAdapter):
                     pages_fetched=pages + fetched.pages_fetched,
                     adapter_used=jpaas.name,
                     note="auto-detected JPAAS CMS, used official JSON endpoint",
+                    screen_digests=fetched.screen_digests,
                 )
 
             batch = extract_list_entries(
                 html, result.final_url, link_pattern=source.link_pattern
             )
+            digest = screen_digest(batch)
+            screens.append(digest)
+            if digest in seen_screens:
+                # Same links as a screen we already read in this very batch, even
+                # though the URL said "page N". The server is ignoring the page
+                # number; keeping the request loop running would walk the cursor to
+                # page 6000 for one document every few days.
+                repeated += 1
+                stop_note = (
+                    "pagination_repeat: screen "
+                    f"{pages} repeats an earlier screen, the site ignores the page number"
+                )
+                logger.info("%s: %s (%s)", source.source_id, stop_note, url)
+                break
+            seen_screens.add(digest)
+            if ask_conditionally:
+                validators = _validators_from(result.headers)
+
             for entry in batch:
                 if entry.url in seen:
                     continue
@@ -164,6 +242,8 @@ class GenericListAdapter(ListAdapter):
                             "pagination_unsupported: the list page exposes no "
                             f"page parameter, so page {start_page} cannot be reached"
                         ),
+                        screen_digests=screens,
+                        validators=validators,
                     )
                 # deeper[0] is page 2, so page ``start_page`` lives at index start_page-2.
                 urls = deeper[start_page - 2 : page_cap - 1]
@@ -185,7 +265,11 @@ class GenericListAdapter(ListAdapter):
             entries=entries,
             pages_fetched=pages,
             adapter_used=self.name,
+            note=stop_note,
             pages_available=declared_pages,
+            screen_digests=screens,
+            repeated_screens=repeated,
+            validators=validators,
         )
 
 
@@ -196,7 +280,13 @@ class JpaasListAdapter(ListAdapter):
     max_pages_supported = 1
 
     def fetch(
-        self, fetcher, source: SourceDefinition, *, max_pages: int, start_page: int = 1
+        self,
+        fetcher,
+        source: SourceDefinition,
+        *,
+        max_pages: int,
+        start_page: int = 1,
+        conditional_headers: dict[str, str] | None = None,
     ) -> ListFetch:
         if start_page > 1:
             return ListFetch(
@@ -259,7 +349,13 @@ class OpenApiListAdapter(ListAdapter):
     name = "open_api"
 
     def fetch(
-        self, fetcher, source: SourceDefinition, *, max_pages: int, start_page: int = 1
+        self,
+        fetcher,
+        source: SourceDefinition,
+        *,
+        max_pages: int,
+        start_page: int = 1,
+        conditional_headers: dict[str, str] | None = None,
     ) -> ListFetch:
         if start_page > 1:
             return ListFetch(
@@ -395,7 +491,13 @@ class PortalAdapter(GenericListAdapter):
     name = "portal"
 
     def fetch(
-        self, fetcher, source: SourceDefinition, *, max_pages: int, start_page: int = 1
+        self,
+        fetcher,
+        source: SourceDefinition,
+        *,
+        max_pages: int,
+        start_page: int = 1,
+        conditional_headers: dict[str, str] | None = None,
     ) -> ListFetch:
         if start_page > 1:
             return ListFetch(
@@ -437,6 +539,19 @@ _REGISTRY: dict[str, ListAdapter] = {
 
 def resolve_adapter(source: SourceDefinition) -> ListAdapter:
     return _REGISTRY.get(source.adapter, _REGISTRY["generic_list"])
+
+
+def _validators_from(headers: dict | None) -> dict[str, str]:
+    """ETag / Last-Modified of a list screen, for the next conditional request."""
+    if not headers:
+        return {}
+    lowered = {str(key).lower(): value for key, value in headers.items()}
+    picked: dict[str, str] = {}
+    if lowered.get("etag"):
+        picked["etag"] = str(lowered["etag"])
+    if lowered.get("last-modified"):
+        picked["last_modified"] = str(lowered["last-modified"])
+    return picked
 
 
 def _origin(url: str) -> str:

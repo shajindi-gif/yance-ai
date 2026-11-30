@@ -253,7 +253,7 @@ def prioritised_sources(
     is ordered *after* the currently actionable material rather than dropped.
     """
     states = _source_states(db)
-    level_rank = {"national": 0, "provincial": 1, "municipal": 2, "park": 3}
+    level_rank = {"national": 0, "provincial": 1, "municipal": 2, "park": 3, "district": 4}
 
     def key(source: SourceDefinition) -> tuple:
         channel_rank = 0 if "notice" in (source.channel or "").lower() else 1

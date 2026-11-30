@@ -133,6 +133,14 @@ class SourceRunOutcome:
     adapter_note: str | None = None
     pages_available: int = 0  # screens the site declares (0 = unknown)
     duration_ms: int = 0
+    # List-screen state. ``list_digest`` is the fingerprint of the first screen
+    # read, ``list_validators`` its ETag/Last-Modified; both are persisted so the
+    # next run can prove "nothing changed" instead of re-downloading every detail.
+    list_digest: str | None = None
+    list_digests: list[str] = field(default_factory=list)
+    list_repeated_screens: int = 0
+    list_validators: dict[str, str] = field(default_factory=dict)
+    list_skipped_detail: bool = False
 
     @property
     def ok(self) -> bool:
@@ -301,12 +309,15 @@ class PolicyCollectionRunner:
         max_items: int | None = None,
         max_pages: int | None = None,
         start_page: int = 1,
+        prior_list_digest: str | None = None,
+        list_conditional: dict[str, str] | None = None,
+        skip_detail_when_list_unchanged: bool = False,
     ) -> SourceRunOutcome:
         started = self._clock()
         outcome = SourceRunOutcome(source_id=source.source_id, status="failed", trigger=trigger)
         if run_id:
             outcome.run_id = run_id
-        if source.level not in {"national", "provincial", "municipal"}:
+        if source.level not in {"national", "provincial", "municipal", "park", "district"}:
             outcome.status = "failed"
             outcome.error_kind = "invalid_source"
             outcome.error = f"unsupported level: {source.level}"
@@ -322,7 +333,14 @@ class PolicyCollectionRunner:
 
         try:
             entries = self._collect_entries(
-                source, fetcher, outcome, max_pages=max_pages, start_page=start_page
+                source,
+                fetcher,
+                outcome,
+                max_pages=max_pages,
+                start_page=start_page,
+                prior_list_digest=prior_list_digest,
+                list_conditional=list_conditional,
+                skip_detail_when_list_unchanged=skip_detail_when_list_unchanged,
             )
             if entries is None:  # list page unreachable
                 outcome.duration_ms = int((self._clock() - started) * 1000)
@@ -396,6 +414,9 @@ class PolicyCollectionRunner:
         *,
         max_pages: int | None = None,
         start_page: int = 1,
+        prior_list_digest: str | None = None,
+        list_conditional: dict[str, str] | None = None,
+        skip_detail_when_list_unchanged: bool = False,
     ) -> list[tuple[str, str, object]] | None:
         """Fetch the list page(s) through the adapter registered for this source."""
         page_limit = max(1, max_pages if max_pages is not None else self.limits.max_pages_per_source)
@@ -404,7 +425,11 @@ class PolicyCollectionRunner:
         adapter = resolve_adapter(source)
         try:
             fetched = adapter.fetch(
-                fetcher, source, max_pages=page_limit, start_page=max(1, start_page)
+                fetcher,
+                source,
+                max_pages=page_limit,
+                start_page=max(1, start_page),
+                conditional_headers=list_conditional,
             )
         except ListUnavailable as exc:
             self._record_fetch_failure(outcome, exc.result)
@@ -415,8 +440,40 @@ class PolicyCollectionRunner:
         outcome.pages_fetched += fetched.pages_fetched
         outcome.pages_available = max(outcome.pages_available, fetched.pages_available)
         outcome.adapter_used = fetched.adapter_used
+        outcome.list_digests = list(fetched.screen_digests)
+        outcome.list_repeated_screens = fetched.repeated_screens
+        outcome.list_validators = dict(fetched.validators)
+        if outcome.list_digests:
+            outcome.list_digest = outcome.list_digests[0]
         if fetched.note:
             outcome.adapter_note = fetched.note
+
+        if fetched.not_modified:
+            # 304 on the entry screen: the column is byte-identical to what we
+            # already hold, so no detail page can have changed either.
+            outcome.status = "no_update"
+            outcome.error_kind = "not_modified"
+            outcome.error = "entry list not modified (304 Not Modified)"
+            outcome.list_skipped_detail = True
+            return None
+
+        if (
+            skip_detail_when_list_unchanged
+            and prior_list_digest
+            and outcome.list_digest
+            and outcome.list_digest == prior_list_digest
+        ):
+            # The first screen carries exactly the same links as last time. Detail
+            # pages cannot have appeared out of nowhere, so re-downloading them is
+            # pure load on a government server for zero new evidence.
+            outcome.status = "no_update"
+            outcome.error_kind = "list_unchanged"
+            outcome.error = (
+                "entry list identical to the previous run (digest match); "
+                "detail pages skipped"
+            )
+            outcome.list_skipped_detail = True
+            return None
 
         entries: list[tuple[str, str, object]] = []
         seen: set[str] = set()

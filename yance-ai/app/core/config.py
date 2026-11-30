@@ -76,7 +76,7 @@ class Settings(BaseSettings):
     policy_collection_max_attachment_bytes: int = 25_000_000
     policy_collection_max_attachments_per_doc: int = 12
     policy_collection_min_host_interval_seconds: float = 2.0
-    policy_collection_request_timeout_seconds: float = 20.0
+    policy_collection_request_timeout_seconds: float = 30.0
     policy_collection_max_retries: int = 2
     policy_collection_respect_robots: bool = True
     policy_collection_run_timeout_seconds: int = 900
@@ -105,6 +105,25 @@ class Settings(BaseSettings):
     # limit the same page is re-read every cycle forever, which looks like activity
     # in the logs and hides the fact that history is stuck behind a broken selector.
     policy_collection_gap_streak_limit: int = 3
+    # Yield control (2026-11-17). A single misbehaving source must not be able to
+    # own the whole backfill queue: one national column that "paginates" forever
+    # burned 1380 batches in 7 days while 89 other sources were starved.
+    # What a source may spend per day before the queue moves on to somebody else.
+    policy_collection_source_daily_batch_quota: int = 24
+    # A list page that keeps answering with the *same* links is not pagination, it
+    # is the server ignoring the page number. Two identical screens in a row is
+    # already conclusive; the cursor is then parked instead of walked to page 6000.
+    policy_collection_list_repeat_limit: int = 2
+    # Consecutive batches that neither add nor change a document park the cursor
+    # for review instead of being retried forever.
+    policy_collection_no_progress_batch_limit: int = 8
+    # Exponential backoff for failing sources: interval * 2^(failures-1), capped.
+    policy_collection_failure_backoff_base_minutes: float = 30.0
+    policy_collection_failure_backoff_max_hours: float = 12.0
+    # Auto-paused sources are still probed once a day: a network fault or a moved
+    # entry URL is exactly the kind of thing that fixes itself, and a source that
+    # is never retried can never come back.
+    policy_collection_paused_probe_interval_hours: float = 24.0
     # Attachment storage is content addressed under this folder; must be on the
     # persistent volume, never inside a container's tmp layer.
     policy_collection_attachment_dir: str = ""

@@ -164,6 +164,46 @@ def finish_run(db: Session, run: PolicyCollectionRun, outcome: SourceRunOutcome)
     db.commit()
 
 
+LIST_STATE_KEY = "list"
+
+
+def read_list_state(state: PolicySourceState) -> dict:
+    """Per-source memory of the entry list screen (digest + validators)."""
+    return dict((state.cursor or {}).get(LIST_STATE_KEY) or {})
+
+
+def list_conditional_headers(state: PolicySourceState) -> dict[str, str]:
+    """If-None-Match / If-Modified-Since for the entry list screen, if known."""
+    stored = read_list_state(state).get("validators") or {}
+    headers: dict[str, str] = {}
+    if stored.get("etag"):
+        headers["If-None-Match"] = str(stored["etag"])
+    if stored.get("last_modified"):
+        headers["If-Modified-Since"] = str(stored["last_modified"])
+    return headers
+
+
+def write_list_state(state: PolicySourceState, outcome: SourceRunOutcome) -> None:
+    """Persist the list fingerprint so the next run can skip unchanged screens.
+
+    Stored outside the backfill cursor on purpose: the cursor is about *how deep*
+    we have crawled, this is about *whether the top screen moved*.
+    """
+    payload = dict(state.cursor or {})
+    current = dict(payload.get(LIST_STATE_KEY) or {})
+    if outcome.list_digest:
+        current["digest"] = outcome.list_digest
+    if outcome.list_validators:
+        current["validators"] = dict(outcome.list_validators)
+    current["checked_at"] = _utcnow().isoformat()
+    if outcome.list_skipped_detail:
+        current["skipped_detail_reason"] = outcome.error_kind
+    else:
+        current.pop("skipped_detail_reason", None)
+    payload[LIST_STATE_KEY] = current
+    state.cursor = payload
+
+
 def update_source_health(db: Session, outcome: SourceRunOutcome) -> PolicySourceState:
     state = _state_row(db, outcome.source_id)
     state.last_check_at = _utcnow()
@@ -176,8 +216,12 @@ def update_source_health(db: Session, outcome: SourceRunOutcome) -> PolicySource
         state.consecutive_failures = 0
         state.last_error = None
         state.last_error_kind = None
-        if outcome.status == "no_update" and outcome.error_kind == "empty_list":
-            state.last_error_kind = "empty_list"
+        if outcome.status == "no_update" and outcome.error_kind in {
+            "empty_list",
+            "list_unchanged",
+            "not_modified",
+        }:
+            state.last_error_kind = outcome.error_kind
             state.last_error = outcome.error
         elif outcome.new_documents or outcome.updated_documents or outcome.unchanged_documents:
             state.verification_state = "reachable"
@@ -301,6 +345,8 @@ def execute_source_run(
             status="locked",
             skipped_reason="another run for this source is still in progress",
         )
+    state = _state_row(db, source.source_id)
+    list_state = read_list_state(state)
     store = SqlPolicyStore(db, embedding_enabled=False)
     runner = PolicyCollectionRunner(
         store=store,
@@ -318,6 +364,9 @@ def execute_source_run(
             max_items=max_items,
             max_pages=max_pages,
             start_page=start_page,
+            prior_list_digest=list_state.get("digest"),
+            list_conditional=list_conditional_headers(state),
+            skip_detail_when_list_unchanged=bool(list_state.get("digest")),
         )
     except Exception as exc:  # keep the run row consistent even on crash
         db.rollback()
@@ -328,6 +377,7 @@ def execute_source_run(
         db.commit()
         raise
     finish_run(db, run, outcome)
+    write_list_state(state, outcome)
     update_source_health(db, outcome)
     return RunReport(
         source_id=source.source_id, run_id=str(run.id), status=outcome.status, outcome=outcome

@@ -35,7 +35,7 @@ PROVINCES = (
 
 MUNICIPALITIES = ("北京市", "天津市", "上海市", "重庆市")
 
-LEVELS = ("national", "provincial", "municipal", "district")
+LEVELS = ("national", "provincial", "municipal", "park", "district")
 
 CHANNELS = (
     "policy_document",   # 政策文件/法规规章
@@ -182,9 +182,9 @@ class Catalog:
                 issues.append(f"{source.source_id}: invalid adapter {source.adapter}")
             if not source.allowed_domains:
                 issues.append(f"{source.source_id}: empty allowed_domains")
-            if source.level in {"provincial", "municipal", "district"} and not source.province:
+            if source.level in {"provincial", "municipal", "park", "district"} and not source.province:
                 issues.append(f"{source.source_id}: missing province")
-            if source.level in {"municipal", "district"} and not source.city:
+            if source.level in {"municipal", "park", "district"} and not source.city:
                 issues.append(f"{source.source_id}: missing city")
             try:
                 normalize_url(source.entry_url)
