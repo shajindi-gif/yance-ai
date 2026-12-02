@@ -24,6 +24,7 @@ from app.services.company_profiles import (
     publish_company_profile,
 )
 from app.services.enterprise.flags import effective_flags
+from app.services.qualifications import evidence
 from app.services.qualifications.catalog import EXTENDED_FLAG
 from app.services.qualifications.checkup import run_checkup
 
@@ -137,6 +138,12 @@ def get_qualification_checkup(
                 "needs_review": counts.get("needs_review", 0),
                 "source_unverified": counts.get("source_unverified", 0),
             }
+    if evidence.enabled(flags):
+        result["evidence_library_enabled"] = True
+        statuses = evidence.summaries(db, company)
+        for qualification in result["qualifications"]:
+            for criterion in qualification["criteria"]:
+                criterion["evidence_status"] = statuses.get((qualification["key"], criterion["key"]), "missing")
     record_event(
         db,
         tenant_id=principal.tenant_id,

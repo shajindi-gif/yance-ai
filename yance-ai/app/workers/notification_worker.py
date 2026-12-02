@@ -13,6 +13,7 @@ from app.services.billing.plan_features import scan_subscription_renewals
 from app.services.notifications.deadlines import scan_deadlines
 from app.services.notifications.email import dispatch_deadline_emails
 from app.services.policy_watch.changes import scan_policy_changes
+from app.services.qualifications.evidence import scan_evidence_expiry
 from app.services.qualifications.reminders import scan_qualification_expiry
 
 
@@ -33,7 +34,7 @@ def main() -> int:
             with SessionLocal() as db:
                 if monotonic() - last_sweep >= 3600:
                     scan_deadlines(db)
-                    for scan in (scan_qualification_expiry, scan_policy_changes, scan_subscription_renewals):
+                    for scan in (scan_qualification_expiry, scan_policy_changes, scan_subscription_renewals, scan_evidence_expiry):
                         try:
                             scan(db)
                         except Exception:  # noqa: BLE001 - one failing scan must not stop e-mails

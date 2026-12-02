@@ -6,6 +6,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Enum,
@@ -319,6 +320,41 @@ class DocumentFactCandidate(Base, TimestampMixin, TenantOwnedMixin):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class QualificationEvidenceLink(Base, TimestampMixin, TenantOwnedMixin):
+    """Customer-reviewed link. References survive source deletion for audit."""
+
+    __tablename__ = "qualification_evidence_links"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "company_id", "qualification_key", "criterion_key",
+                         "reference_kind", "reference_id", name="uq_qualification_evidence_subject"),
+        CheckConstraint("reference_kind IN ('document', 'company_fact')", name="ck_qualification_evidence_kind"),
+        CheckConstraint("status IN ('suggested', 'confirmed', 'rejected', 'revoked')", name="ck_qualification_evidence_status"),
+        Index("ix_qualification_evidence_expiry", "status", "valid_until"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), index=True,
+    )
+    qualification_key: Mapped[str] = mapped_column(String(60))
+    criterion_key: Mapped[str] = mapped_column(String(60))
+    reference_kind: Mapped[str] = mapped_column(String(16))
+    # These snapshot identifiers intentionally survive file/fact deletion.
+    # Every use joins the live resource by tenant and company.
+    reference_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    source_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    source_sha256: Mapped[str | None] = mapped_column(String(64))
+    text_sha256: Mapped[str | None] = mapped_column(String(64))
+    candidate_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    locator: Mapped[dict] = mapped_column(JSON, default=dict)
+    valid_until: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(16), default="suggested")
+    confirmed_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"),
+    )
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Policy(Base, TimestampMixin):

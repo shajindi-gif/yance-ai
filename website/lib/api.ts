@@ -382,10 +382,37 @@ export type CheckupStatus = 'met' | 'gap' | 'missing_info' | 'needs_review' | 's
 
 export type QualificationReviewStatus = "draft" | "expert_reviewed";
 
+export type EvidenceLinkStatus = "missing" | "suggested" | "confirmed" | "rejected" | "revoked" | "expired" | "invalid";
+type EvidenceLocator = {page?: number; character_start?: number; character_end?: number};
+export interface QualificationEvidenceOption {
+  kind: "document" | "company_fact";
+  reference_id: string;
+  candidate_id?: string;
+  label: string;
+  fact_key?: string;
+  origin: "suggested_document" | "manual" | "published_fact";
+  locator?: EvidenceLocator;
+  conflict?: boolean;
+  excerpt?: string;
+}
+export interface QualificationEvidenceLink {
+  id: string;
+  status: EvidenceLinkStatus;
+  review_status: "suggested" | "confirmed" | "rejected" | "revoked";
+  origin: "document" | "user_asserted";
+  label: string;
+  document_id: string | null;
+  valid_until: string | null;
+  invalid_reason: string | null;
+  locator: EvidenceLocator;
+  excerpt: string | null;
+}
+
 export interface QualificationCriterion {
   key: string;
   name: string;
   status: CheckupStatus;
+  evidence_status?: EvidenceLinkStatus;
   review_status?: QualificationReviewStatus;
   reason: string;
   source: { anchor: string; quote: string; char_start: number; char_end: number } | null;
@@ -452,6 +479,7 @@ export interface QualificationCheckup {
   generated_on: string;
   qualifications: QualificationResult[];
   readiness_enabled?: boolean;
+  evidence_library_enabled?: boolean;
   can_create_evidence_tasks?: boolean;
 }
 
@@ -1505,6 +1533,30 @@ class ApiClient {
     return this.request<{task_id: string; status: string}>(`/companies/${encodeURIComponent(companyId)}/qualification-evidence-tasks`, {
       method: "POST", body: JSON.stringify({qualification_key: qualificationKey, criterion_key: criterionKey}),
     });
+  }
+
+  async getQualificationEvidence(companyId: string, qualification: string, criterion: string) {
+    const path = [companyId, "qualification-evidence", qualification, criterion].map(encodeURIComponent).join("/");
+    return this.request<{links: QualificationEvidenceLink[]; options: QualificationEvidenceOption[]; can_review: boolean}>(`/companies/${path}`);
+  }
+
+  async proposeQualificationEvidence(companyId: string, qualification: string, criterion: string,
+    option: QualificationEvidenceOption, expires: string | null, renew: boolean) {
+    const path = [companyId, "qualification-evidence", qualification, criterion].map(encodeURIComponent).join("/");
+    return this.request<QualificationEvidenceLink>(`/companies/${path}`, {
+      method: "POST",
+      body: JSON.stringify({
+        kind: option.kind, reference_id: option.reference_id, candidate_id: option.candidate_id,
+        valid_until: expires, renew,
+      }),
+    });
+  }
+
+  async reviewQualificationEvidence(companyId: string, linkId: string, status: "confirmed" | "rejected" | "revoked") {
+    return this.request<QualificationEvidenceLink>(
+      `/companies/${encodeURIComponent(companyId)}/qualification-evidence/${encodeURIComponent(linkId)}`,
+      {method: "PATCH", body: JSON.stringify({status})},
+    );
   }
 
   async getAnnualRoadmap(companyId: string): Promise<AnnualRoadmap | null> {

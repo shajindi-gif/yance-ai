@@ -5,6 +5,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
+from test_qualification_evidence import _enable_e2
 
 from app.core.db import SessionLocal
 from app.main import app
@@ -98,6 +99,8 @@ def test_document_ingestion_review_and_profile_provenance():
         with TestClient(app) as client:
             headers, company_id, tenant_id = _register(client, suffix)
             tenant_ids.append(uuid.UUID(tenant_id))
+            _enable_e2(tenant_id)
+            evidence_url = f"/api/v1/companies/{company_id}/qualification-evidence/high_tech/rd_ratio"
             presigned = client.post(
                 "/api/v1/documents/presign-upload",
                 headers=headers,
@@ -135,6 +138,8 @@ def test_document_ingestion_review_and_profile_provenance():
                 item for item in detail["candidates"] if item["field_key"] == "annual_revenue"
             )
             assert annual_revenue["value_json"]["value"] == 12_000_000
+            before_review = client.get(evidence_url, headers=headers).json()["options"]
+            assert not any(item.get("candidate_id") == annual_revenue["id"] for item in before_review)
 
             repeated_completion = client.post(
                 f"/api/v1/documents/{document_id}/complete", headers=headers, json={}
@@ -162,6 +167,11 @@ def test_document_ingestion_review_and_profile_provenance():
             )
             assert reviewed.status_code == 200, reviewed.text
             assert reviewed.json()["profile"]["draft_json"]["annual_revenue"] == 12_000_000
+            after_review = client.get(evidence_url, headers=headers).json()["options"]
+            suggestion = next(item for item in after_review if item.get("candidate_id") == annual_revenue["id"])
+            assert suggestion["origin"] == "suggested_document"
+            assert "page" not in suggestion["locator"]
+            assert "年度营业收入" in suggestion["excerpt"]
 
             published = client.post(
                 f"/api/v1/companies/{company_id}/profile/publish", headers=headers

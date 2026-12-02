@@ -17,6 +17,7 @@ from app.api.routes import (
     payments,
     policies,
     policy_engine,
+    qualification_evidence,
     reports,
     sms_auth,
     tasks,
@@ -36,6 +37,7 @@ api_router.include_router(analytics.router)
 api_router.include_router(agents.router)
 api_router.include_router(tenants.router)
 api_router.include_router(companies.router)
+api_router.include_router(qualification_evidence.router)
 api_router.include_router(documents.router)
 api_router.include_router(enterprise.router)
 api_router.include_router(policies.router)

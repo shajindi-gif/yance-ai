@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/Badge";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import flow from "@/components/workspace/CoreWorkflow.module.css";
 import content from "@/components/workspace/WorkspaceContent.module.css";
-import api, { type CheckupStatus, type QualificationCheckup as Checkup } from "@/lib/api";
+import QualificationEvidence, { EVIDENCE_STATUS } from "./QualificationEvidence";
+import api, { type CheckupStatus, type EvidenceLinkStatus, type QualificationCheckup as Checkup } from "@/lib/api";
 
 const STATUS: Record<CheckupStatus, { label: string; tone: "success" | "danger" | "warning" | "info" | "neutral" }> = {
   met: { label: "已满足", tone: "success" },
@@ -40,6 +41,8 @@ export default function QualificationCheckup({ companyId, refreshKey, onReadines
   const [taskError, setTaskError] = useState("");
   const [busy, setBusy] = useState("");
   const taskRequest = useRef(false);
+  const [openEvidence, setOpenEvidence] = useState("");
+  const [evidenceStatuses, setEvidenceStatuses] = useState<Record<string, EvidenceLinkStatus>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +52,7 @@ export default function QualificationCheckup({ companyId, refreshKey, onReadines
         if (!cancelled) {
           setState(data ? { phase: "ready", data } : { phase: "hidden" });
           onReadiness(data?.readiness_enabled === true);
+          setEvidenceStatuses({});
         }
       })
       .catch((error: unknown) => {
@@ -130,6 +134,17 @@ export default function QualificationCheckup({ companyId, refreshKey, onReadines
                         <details>
                           <summary className={content.meta}>查看政策原文</summary>
                           <blockquote className={flow.evidenceQuote}><p>{criterion.source.quote}</p></blockquote>
+                        </details>
+                      )}
+                      {state.data.evidence_library_enabled && (
+                        <details open={openEvidence === taskKey} onToggle={event => {
+                          const open = event.currentTarget.open;
+                          setOpenEvidence(value => open ? taskKey : value === taskKey ? "" : value);
+                        }}>
+                          <summary>{EVIDENCE_STATUS[evidenceStatuses[taskKey] ?? criterion.evidence_status ?? "missing"]} · 管理企业证据</summary>
+                          {openEvidence === taskKey && <QualificationEvidence key={taskKey} companyId={companyId}
+                            qualification={qualification.key} criterion={criterion.key}
+                            onStatus={status => setEvidenceStatuses(current => ({...current, [taskKey]: status}))} />}
                         </details>
                       )}
                     </div>

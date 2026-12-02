@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, get_principal, require_roles
@@ -93,6 +93,13 @@ def _get_company(db: Session, principal: Principal, company_id: UUID) -> Company
 
 
 # ── notifications ──────────────────────────────────────────────────────
+def _visible_notifications(principal: Principal):
+    return and_(
+        Notification.tenant_id == principal.tenant_id,
+        or_(Notification.user_id.is_(None), Notification.user_id == principal.user.id),
+    )
+
+
 @router.get("/notifications", response_model=list[NotificationOut])
 def list_notifications(
     unread_only: bool = Query(default=False),
@@ -100,7 +107,7 @@ def list_notifications(
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
 ) -> list[Notification]:
-    query = select(Notification).where(Notification.tenant_id == principal.tenant_id)
+    query = select(Notification).where(_visible_notifications(principal))
     if unread_only:
         query = query.where(Notification.read_at.is_(None))
     return list(db.scalars(query.order_by(Notification.created_at.desc()).limit(limit)).all())
@@ -115,7 +122,7 @@ def unread_count(
         select(func.count())
         .select_from(Notification)
         .where(
-            Notification.tenant_id == principal.tenant_id,
+            _visible_notifications(principal),
             Notification.read_at.is_(None),
         )
     )
@@ -139,7 +146,7 @@ def mark_read(
 ) -> Notification:
     notification = db.scalar(
         select(Notification).where(
-            Notification.id == notification_id, Notification.tenant_id == principal.tenant_id
+            Notification.id == notification_id, _visible_notifications(principal)
         )
     )
     if not notification:
@@ -158,7 +165,7 @@ def mark_all_read(
 ) -> dict:
     rows = db.scalars(
         select(Notification).where(
-            Notification.tenant_id == principal.tenant_id, Notification.read_at.is_(None)
+            _visible_notifications(principal), Notification.read_at.is_(None)
         )
     ).all()
     now = datetime.now(UTC)
