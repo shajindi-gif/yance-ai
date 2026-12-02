@@ -14,11 +14,13 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.models import Company, Opportunity, Policy, PolicyVersion
+from app.services.billing.plan_features import tracking_company_scopes
 from app.services.notifications.deadlines import add_notification
 from app.services.qualifications.reminders import tracking_policy
 
@@ -38,7 +40,9 @@ def _sentences(text: str | None) -> list[str]:
 
 
 def _day(value: datetime | None) -> str | None:
-    return value.date().isoformat() if value else None
+    if value is None:
+        return None
+    return (value.astimezone(ZoneInfo("Asia/Shanghai")) if value.tzinfo else value).date().isoformat()
 
 
 def is_intact(version: PolicyVersion) -> bool:
@@ -102,23 +106,25 @@ def opportunity_change(db: Session, opportunity: Opportunity) -> dict[str, Any] 
 
 
 def scan_policy_changes(db: Session, *, now: datetime | None = None) -> int:
-    del now  # versions carry their own identity; the scan is time-independent
     default_on, overrides = tracking_policy(db)
-    if not default_on and not any(overrides.values()):
+    scopes = tracking_company_scopes(db, now or datetime.now(UTC))
+    if not default_on and not any(overrides.values()) and not scopes:
         return 0
     query = (
         select(Opportunity, Company)
-        .join(Company, Company.id == Opportunity.company_id)
+        .join(Company, (Company.id == Opportunity.company_id) & (Company.tenant_id == Opportunity.tenant_id))
         .where(
             Opportunity.policy_version_id.is_not(None),
             Opportunity.status.notin_(INACTIVE_OPPORTUNITY),
         )
     )
     if not default_on:
-        query = query.where(Opportunity.tenant_id.in_([t for t, on in overrides.items() if on]))
+        query = query.where(Opportunity.tenant_id.in_({t for t, on in overrides.items() if on} | {t for t, _ in scopes}))
     created = 0
     for opportunity, company in db.execute(query).all():
-        if not overrides.get(opportunity.tenant_id, default_on):
+        if not overrides.get(opportunity.tenant_id, default_on) and (
+            overrides.get(opportunity.tenant_id) is False or (opportunity.tenant_id, company.id) not in scopes
+        ):
             continue
         change = opportunity_change(db, opportunity)
         if not change or not change["changed"]:

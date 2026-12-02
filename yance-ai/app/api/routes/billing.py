@@ -1,14 +1,18 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, get_principal, require_roles
 from app.core.db import get_db
-from app.models.models import Invoice, Order, UsageBudget, UserRole
+from app.models.models import Company, Invoice, Order, Plan, Subscription, UsageBudget, UserRole
+from app.schemas.schemas import OrderOut
+from app.services.billing.annual_checkout import annual_offer, create_annual_order
 from app.services.billing.catalog import list_plan_catalog
+from app.services.billing.plan_features import RESOURCE_TYPE, pilot_enabled
 from app.services.billing.usage import usage_snapshot
 from app.services.enterprise.audit import record_audit
 
@@ -34,6 +38,63 @@ class BudgetUpsert(BaseModel):
 @router.get("/plans")
 def get_plans(db: Session = Depends(get_db)) -> dict:
     return {"items": list_plan_catalog(db), "pricing_source": "database_price_versions"}
+
+
+class AnnualOrderCreate(BaseModel):
+    company_id: UUID
+    request_id: UUID
+    plan_code: str = "qualification_tracking"
+
+
+@router.post("/annual/orders", response_model=OrderOut, status_code=201)
+def post_annual_order(
+    payload: AnnualOrderCreate,
+    principal: Principal = Depends(require_roles(UserRole.owner, UserRole.admin)),
+    db: Session = Depends(get_db),
+) -> Order:
+    return create_annual_order(
+        db, tenant_id=principal.tenant_id, user_id=principal.user.id,
+        company_id=payload.company_id, plan_code=payload.plan_code, request_id=payload.request_id,
+    )
+
+
+@router.get("/annual")
+def get_annual_billing(
+    principal: Principal = Depends(get_principal), db: Session = Depends(get_db),
+) -> dict:
+    tenant_id = principal.tenant_id
+    if not pilot_enabled(db, tenant_id):
+        raise HTTPException(404, "企业年付试点尚未开放")
+    companies = db.scalars(select(Company).where(Company.tenant_id == tenant_id).order_by(Company.name)).all()
+    terms = db.execute(
+        select(Subscription, Plan.name)
+        .join(Plan, Plan.id == Subscription.plan_id)
+        .join(Company, (Company.id == Subscription.company_id) & (Company.tenant_id == Subscription.tenant_id))
+        .where(Subscription.tenant_id == tenant_id)
+        .order_by(Subscription.current_period_end.desc())
+    ).all()
+    now = datetime.now(UTC)
+    offer = annual_offer(db, "qualification_tracking") if principal.role in {UserRole.owner, UserRole.admin} else None
+    open_orders = db.scalars(select(Order).where(
+        Order.tenant_id == tenant_id, Order.resource_type == RESOURCE_TYPE,
+        Order.status.in_(("created", "pending")),
+    ).order_by(Order.created_at.desc()).limit(50)).all()
+    return {
+        "companies": [{"id": row.id, "name": row.name} for row in companies],
+        "open_orders": [OrderOut.model_validate(row) for row in open_orders],
+        "offer": {
+            "plan_code": "qualification_tracking", "amount": offer[1].unit_amount, "currency": offer[1].currency,
+        } if offer else None,
+        "terms": [{
+            "company_id": term.company_id, "order_id": term.order_id, "plan_name": name,
+            "starts_at": term.current_period_start, "expires_at": term.current_period_end,
+            "status": (
+                "refunded" if term.status == "canceled" else
+                "expired" if term.current_period_end <= now else
+                "scheduled" if term.current_period_start > now else "active"
+            ),
+        } for term, name in terms],
+    }
 
 
 @router.get("/overview")
@@ -114,6 +175,7 @@ def get_billing_overview(
             }
             for item in invoices
         ],
+        "annual_pilot_enabled": pilot_enabled(db, principal.tenant_id),
         "paid_plan_checkout_available": False,
         "paid_plan_checkout_message": "No paid subscription PriceVersion is configured.",
     }

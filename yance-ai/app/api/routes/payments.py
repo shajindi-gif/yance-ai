@@ -19,6 +19,8 @@ from app.api.deps import Principal, get_principal, require_roles
 from app.core.config import settings
 from app.core.db import get_db
 from app.models.models import Order, Payment, Product, Refund, UserRole
+from app.services.billing.annual_checkout import annual_order_quote
+from app.services.billing.plan_features import RESOURCE_TYPE, pilot_enabled
 from app.services.commerce.availability import purchase_status
 from app.services.commerce.delivery import require_order_report
 from app.services.payments import alipay as ali
@@ -39,12 +41,18 @@ def _checkout_payment(db: Session, order: Order, provider: str) -> Payment | Non
     if order.status not in {"created", "pending"}:
         raise HTTPException(status_code=409, detail="Order is not open for payment")
     require_order_report(db, order)
+    if order.resource_type == RESOURCE_TYPE and (
+        provider not in {"alipay", "wechat"} or not pilot_enabled(db, order.tenant_id)
+    ):
+        raise HTTPException(409, "该年付订单暂不能发起付款，请在账务页核对")
     existing = db.scalar(select(Payment).where(Payment.order_id == order.id, Payment.tenant_id == order.tenant_id).order_by(Payment.created_at.desc()))
     if existing and (existing.provider != provider or existing.status not in {"created", "pending", "expired"}):
         raise HTTPException(status_code=409, detail="该订单已有支付记录，请先核实原渠道交易状态，不会自动创建第二笔支付")
     if not existing:
         product = db.scalar(select(Product).where(Product.code == order.product_code))
         availability = purchase_status(product) if product else {"purchase_available": False, "purchase_unavailable_reason": "商品当前不可新购，请联系支持核对。"}
+        if order.resource_type == RESOURCE_TYPE and product and product.active and annual_order_quote(db, order, product):
+            return existing
         if not availability["purchase_available"]:
             raise HTTPException(status_code=409, detail={
                 "code": "product_not_available_for_new_orders",
@@ -165,6 +173,8 @@ def alipay_page_pay(
     )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    if order.resource_type == RESOURCE_TYPE and principal.role not in {UserRole.owner, UserRole.admin}:
+        raise HTTPException(403, "仅企业管理员可发起年付付款")
     if order.status == "paid":
         raise HTTPException(status_code=400, detail="Order already paid")
     if order.currency.upper() != "CNY":
@@ -408,6 +418,8 @@ def wechat_native(
     )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    if order.resource_type == RESOURCE_TYPE and principal.role not in {UserRole.owner, UserRole.admin}:
+        raise HTTPException(403, "仅企业管理员可发起年付付款")
     if order.status == "paid":
         raise HTTPException(status_code=400, detail="Order already paid")
     if order.currency.upper() != "CNY":

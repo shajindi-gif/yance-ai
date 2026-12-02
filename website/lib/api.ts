@@ -807,6 +807,24 @@ export interface AdminInvoicePage {
   items: Array<InvoiceItem & { tenant_id: string; tenant_name: string }>;
 }
 
+export interface AnnualSubscriptionMetrics {
+  active_paid_companies: number;
+  managed_companies_confirmed_facts_only: number;
+  published_profiles: number;
+  confirmed_facts_30d: number;
+  qualification_checkup_views_30d: number;
+  arr_by_currency: Record<string, string>;
+  arpa_by_currency: Record<string, string>;
+  unavailable: Record<string, string>;
+}
+
+export interface AnnualBilling {
+  companies: {id: string; name: string}[];
+  open_orders: Order[];
+  offer: {plan_code: string; amount: number; currency: string} | null;
+  terms: {company_id: string; order_id: string; plan_name: string; starts_at: string; expires_at: string; status: string}[];
+}
+
 export interface BillingOverview {
   subscription: {
     id: string;
@@ -829,6 +847,7 @@ export interface BillingOverview {
   orders: Order[];
   tax_invoices: Array<{ id: string; order_id: string; invoice_no: string | null; total_amount: number; status: string; created_at: string }>;
   metering_policy?: { revision: number; manual_artifact_revisions_consume_generation: boolean };
+  annual_pilot_enabled?: boolean;
   paid_plan_checkout_available: boolean;
   paid_plan_checkout_message: string;
 }
@@ -1759,6 +1778,24 @@ class ApiClient {
   async getPlans(): Promise<PlanCatalogItem[]> {
     const result = await this.request<{ items: PlanCatalogItem[] }>('/billing/plans');
     return result.items;
+  }
+
+  async getAnnualSubscriptionMetrics(): Promise<AnnualSubscriptionMetrics> {
+    return this.request<AnnualSubscriptionMetrics>('/admin/subscription-metrics');
+  }
+
+  async getAnnualBilling(): Promise<AnnualBilling> {
+    return this.request<AnnualBilling>('/billing/annual');
+  }
+
+  async createAnnualOrder(companyId: string, requestId: string): Promise<Order> {
+    return this.request<Order>('/billing/annual/orders', {
+      method: 'POST', body: JSON.stringify({company_id: companyId, request_id: requestId}),
+    });
+  }
+
+  async openAnnualAlipay(orderId: string): Promise<{url: string}> {
+    return this.request<{url: string}>(`/payments/alipay/page-pay?order_id=${encodeURIComponent(orderId)}`, {method: 'POST'});
   }
 
   async getBillingOverview(): Promise<BillingOverview> {

@@ -1,6 +1,8 @@
 import uuid
 from decimal import Decimal
 
+import pytest
+
 from app.models.models import (
     AnalyticsEvent,
     Entitlement,
@@ -161,11 +163,12 @@ def test_settlement_rejects_amount_mismatch_without_entitlement():
     assert event.status == "rejected"
 
 
-def test_settlement_treats_existing_provider_event_as_replay():
+@pytest.mark.parametrize("same_payment", [True, False])
+def test_settlement_treats_existing_provider_event_as_replay(same_payment):
     _, payment, _ = _records()
     existing = PaymentEvent(
         tenant_id=payment.tenant_id,
-        payment_id=payment.id,
+        payment_id=payment.id if same_payment else uuid.uuid4(),
         provider="alipay",
         provider_event_id="EVENT-1",
         event_type="TRADE_SUCCESS",
@@ -184,7 +187,8 @@ def test_settlement_treats_existing_provider_event_as_replay():
         payload=b"same-event-retry",
     )
 
-    assert result.accepted is True
+    assert result.accepted is same_payment
+    assert result.error_code == (None if same_payment else "payment_event_mismatch")
     assert result.replayed is True
     assert db.added == []
     assert db.commits == 0

@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.models import Company, CompanyProfile, FeatureFlag, TenantFeatureFlag
+from app.services.billing.plan_features import tracking_company_scopes
 from app.services.notifications.deadlines import add_notification
 from app.services.qualifications.catalog import QUALIFICATIONS
 from app.services.qualifications.checkup import _date, add_years
@@ -43,16 +44,19 @@ def _band(days_left: int) -> int | None:
 def scan_qualification_expiry(db: Session, *, now: datetime | None = None) -> int:
     today = (now or datetime.now(UTC)).date()
     default_on, overrides = tracking_policy(db)
-    if not default_on and not any(overrides.values()):
+    scopes = tracking_company_scopes(db, now or datetime.now(UTC))
+    if not default_on and not any(overrides.values()) and not scopes:
         return 0
     created = 0
-    query = select(CompanyProfile, Company).join(Company, Company.id == CompanyProfile.company_id)
+    query = select(CompanyProfile, Company).join(Company, (Company.id == CompanyProfile.company_id) & (Company.tenant_id == CompanyProfile.tenant_id))
     if not default_on:
         # Pilot mode: only tenants switched on explicitly are scanned.
-        query = query.where(CompanyProfile.tenant_id.in_([t for t, on in overrides.items() if on]))
+        query = query.where(CompanyProfile.tenant_id.in_({t for t, on in overrides.items() if on} | {t for t, _ in scopes}))
     rows = db.execute(query).all()
     for profile, company in rows:
-        if not overrides.get(profile.tenant_id, default_on):
+        if not overrides.get(profile.tenant_id, default_on) and (
+            overrides.get(profile.tenant_id) is False or (profile.tenant_id, company.id) not in scopes
+        ):
             continue
         data = profile.draft_json or {}
         for qualification in QUALIFICATIONS:

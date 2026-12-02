@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import AppShell from "@/components/workspace/AppShell";
 import styles from "@/components/workspace/Enterprise.module.css";
 import api, { type BillingOverview, type InvoiceItem, type PlanCatalogItem } from "@/lib/api";
+import { AnnualBillingPanel } from "./AnnualBillingPanel";
 import pageStyles from './page.module.css';
 
 const METER_LABELS: Record<string, string> = { policy_scans: "政策扫描", companies: "企业", reports: "报告", documents: "资料", generated_documents: "生成文档", agent_runs: "Agent Runs", users: "用户", storage_bytes: "存储" };
@@ -109,8 +110,9 @@ export default function BillingPage() {
     {overview ? <div className={styles.stack}>
       {overview.metering_policy?.manual_artifact_revisions_consume_generation === false ? <InlineAlert tone="info">当前规则下，人工编辑和接受人工建议不会新增生成工作稿额度消耗；历史用量记录保留，新生成与重新生成仍按额度计量。</InlineAlert> : null}
       <section className={styles.panel}><div className={styles.panelHeader}><div><h2>{overview.plan.name}</h2><p>{new Date(overview.subscription.current_period_start).toLocaleDateString("zh-CN")} — {new Date(overview.subscription.current_period_end).toLocaleDateString("zh-CN")}</p></div><Badge tone={overview.subscription.status === "active" ? "success" : "warning"}>{{ active: "订阅有效", past_due: "待付款", canceled: "已取消", trialing: "试用中" }[overview.subscription.status] || overview.subscription.status}</Badge></div><div className={styles.usageList}>{overview.usage.map((item) => { const ratio = item.limit ? Math.min(100, item.used / item.limit * 100) : 0; return <div className={styles.usageItem} key={item.meter}><div className={styles.usageMeta}><strong>{METER_LABELS[item.meter] || item.meter}</strong><span>{usageValue(item.meter, item.used)} / {item.limit == null ? "合同定义" : usageValue(item.meter, item.limit)}</span></div><div className={styles.track}><span style={{ width: `${ratio}%` }} /></div></div>; })}</div></section>
+      {overview.annual_pilot_enabled ? <AnnualBillingPanel /> : null}
       <section><div className={styles.panelHeader}><div><h2>套餐目录</h2><p>限制来自数据库；付费价格未配置时仅展示联系销售。</p></div></div><div className={styles.grid}>{plans.map((plan) => <article className={styles.card} key={plan.code}><Badge tone={plan.code === overview.plan.code ? "success" : "neutral"}>{plan.code === overview.plan.code ? "当前套餐" : plan.sales_motion}</Badge><h2>{plan.name}</h2><p>{plan.description}</p><div className={styles.price}>{plan.price ? plan.price.unit_amount === 0 ? "免费" : amount(plan.price.unit_amount, plan.price.currency) : "价格未配置"}</div><ul className={styles.featureList}>{plan.features.map((feature) => <li key={feature}>✓ {feature}</li>)}</ul></article>)}</div></section>
-      {!overview.paid_plan_checkout_available ? <InlineAlert tone="info">付费订阅尚无已启用的服务端 PriceVersion。当前不会创建模拟订阅或显示静态月费。</InlineAlert> : null}
+      {!overview.paid_plan_checkout_available && !overview.annual_pilot_enabled ? <InlineAlert tone="info">付费订阅尚无已启用的服务端 PriceVersion。当前不会创建模拟订阅或显示静态月费。</InlineAlert> : null}
       <section className={styles.panel}><div className={styles.panelHeader}><div><h2>最近交易</h2><p>支付状态只由已验证的服务商回调或受控财务流程更新。</p></div></div>{overview.orders.length ? <div className={styles.rows}>{overview.orders.map((order) => <div className={styles.row} key={order.id}><strong>{order.product_code}<small className={styles.muted}> · {order.order_no}</small></strong><span>{amount(order.amount, order.currency)}</span><Badge tone={order.status === "paid" ? "success" : "neutral"}>{order.status}</Badge></div>)}</div> : <EmptyState icon="—" title="暂无真实交易" description="当前工作区没有订单或付款记录。" />}</section>
       <InvoiceSection orders={overview.orders} />
     </div> : null}

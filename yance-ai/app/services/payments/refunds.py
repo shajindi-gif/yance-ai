@@ -7,7 +7,15 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.models import Entitlement, Invoice, Order, Payment, PaymentEvent, Refund
+from app.models.models import (
+    Entitlement,
+    Invoice,
+    Order,
+    Payment,
+    PaymentEvent,
+    Refund,
+    Subscription,
+)
 from app.services.analytics.events import record_event
 from app.services.payments import alipay, wechat
 
@@ -30,6 +38,12 @@ def complete_refund(
     refund.provider_refund_id = provider_id
     refund.status = "succeeded"
     order.status = "refunded"
+    if order.subscription_price_version_id is not None:
+        term = db.scalar(select(Subscription).where(
+            Subscription.order_id == order.id, Subscription.tenant_id == order.tenant_id,
+        ))
+        if term:
+            term.status = "canceled"
     for entitlement in db.scalars(
         select(Entitlement).where(
             Entitlement.order_id == order.id, Entitlement.tenant_id == order.tenant_id

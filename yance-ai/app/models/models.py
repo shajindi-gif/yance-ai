@@ -790,6 +790,9 @@ class Order(Base, TimestampMixin, TenantOwnedMixin):
     report_deliverable_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("deliverables.id", ondelete="RESTRICT", use_alter=True, name="fk_orders_report_deliverable")
     )
+    subscription_price_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("price_versions.id", name="fk_orders_subscription_price", ondelete="RESTRICT")
+    )
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     status: Mapped[str] = mapped_column(String(40), default="pending")
 
@@ -1135,7 +1138,15 @@ class PriceVersion(Base, TimestampMixin):
 
 class Subscription(Base, TimestampMixin, TenantOwnedMixin):
     __tablename__ = "subscriptions"
+    __table_args__ = (UniqueConstraint("order_id", name="uq_subscriptions_order_id"),)
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("companies.id", name="fk_subscriptions_company", ondelete="RESTRICT"),
+        index=True,
+    )
+    order_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", name="fk_subscriptions_order", ondelete="RESTRICT"),
+    )
     plan_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("plans.id", ondelete="RESTRICT"), index=True
     )
@@ -1339,6 +1350,9 @@ class Entitlement(Base, TimestampMixin, TenantOwnedMixin):
         UUID(as_uuid=True)
     )  # link to specific report/opportunity
     status: Mapped[str] = mapped_column(String(40), default="active")  # active / revoked / expired
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
 
 
 class Agent(Base, TimestampMixin):

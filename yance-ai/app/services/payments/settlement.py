@@ -1,8 +1,9 @@
 """Replay-safe, server-validated payment settlement."""
 
 import hashlib
+import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
@@ -18,6 +19,8 @@ from app.models.models import (
     Product,
 )
 from app.services.analytics.events import record_event
+from app.services.billing.annual_checkout import annual_order_quote, grant_annual_term
+from app.services.billing.plan_features import RESOURCE_TYPE
 
 
 @dataclass(frozen=True)
@@ -25,6 +28,12 @@ class SettlementResult:
     accepted: bool
     replayed: bool = False
     error_code: str | None = None
+
+
+def _replay_result(event: PaymentEvent, payment_id: uuid.UUID) -> SettlementResult:
+    if event.payment_id != payment_id:
+        return SettlementResult(False, replayed=True, error_code="payment_event_mismatch")
+    return SettlementResult(event.status == "processed", replayed=True, error_code=event.error_code)
 
 
 def _commit_or_resolve_replay(db: Session, *, event: PaymentEvent) -> SettlementResult | None:
@@ -40,11 +49,7 @@ def _commit_or_resolve_replay(db: Session, *, event: PaymentEvent) -> Settlement
             )
         )
         if existing:
-            return SettlementResult(
-                accepted=existing.status == "processed",
-                replayed=True,
-                error_code=existing.error_code,
-            )
+            return _replay_result(existing, event.payment_id)
         raise
     return None
 
@@ -108,17 +113,23 @@ def settle_payment(
         )
     )
     if existing:
-        return SettlementResult(
-            accepted=existing.status == "processed",
-            replayed=True,
-            error_code=existing.error_code,
-        )
+        return _replay_result(existing, payment.id)
 
     order = db.scalar(
         select(Order)
         .where(Order.id == payment.order_id, Order.tenant_id == payment.tenant_id)
         .with_for_update()
     )
+    if order and order.resource_type == RESOURCE_TYPE:
+        # The initial check can miss a receipt from a concurrent callback that
+        # finishes while this transaction waits for the annual order lock.
+        replay = db.scalar(select(PaymentEvent).where(
+            PaymentEvent.provider == payment.provider,
+            PaymentEvent.provider_event_id == provider_event_id,
+        ))
+        if replay:
+            return _replay_result(replay, payment.id)
+
     event = PaymentEvent(
         tenant_id=payment.tenant_id,
         payment_id=payment.id,
@@ -170,6 +181,14 @@ def settle_payment(
         replay = _commit_or_resolve_replay(db, event=event)
         return replay or SettlementResult(True)
 
+    if order.resource_type == RESOURCE_TYPE:
+        quote = annual_order_quote(db, order, product)
+        if not quote or not grant_annual_term(db, order, product, quote, paid_at=paid_at or datetime.now(UTC)):
+            event.status = "rejected"
+            event.error_code = "invalid_annual_order_binding"
+            replay = _commit_or_resolve_replay(db, event=event)
+            return replay or SettlementResult(False, error_code=event.error_code)
+
     if order.status == "expired":
         record_event(db, tenant_id=order.tenant_id, user_id=None,
             name="payment_late_success", event_key=f"payment_late_success:{payment.id}",
@@ -178,24 +197,25 @@ def settle_payment(
         payment.paid_at = paid_at
     payment.status = "completed"
     order.status = "paid"
-    entitlement = db.scalar(
-        select(Entitlement).where(
-            Entitlement.order_id == order.id,
-            Entitlement.tenant_id == order.tenant_id,
-        )
-    )
-    if not entitlement:
-        db.add(
-            Entitlement(
-                tenant_id=order.tenant_id,
-                user_id=None,
-                product_id=product.id,
-                order_id=order.id,
-                resource_type=product.entitlement_type,
-                resource_id=order.resource_id,
-                status="active",
+    if order.resource_type != RESOURCE_TYPE:
+        entitlement = db.scalar(
+            select(Entitlement).where(
+                Entitlement.order_id == order.id,
+                Entitlement.tenant_id == order.tenant_id,
             )
         )
+        if not entitlement:
+            db.add(
+                Entitlement(
+                    tenant_id=order.tenant_id,
+                    user_id=None,
+                    product_id=product.id,
+                    order_id=order.id,
+                    resource_type=product.entitlement_type,
+                    resource_id=order.resource_id,
+                    status="active",
+                )
+            )
     record_event(
         db,
         tenant_id=order.tenant_id,

@@ -37,6 +37,9 @@ from app.models.models import (
 )
 from app.schemas.schemas import FeedbackStatusUpdate, TenantAccountStageUpdate
 from app.services.admin.metrics import admin_overview, investor_metrics, system_health
+from app.services.analytics.subscription_metrics import subscription_metrics
+from app.services.billing.annual_checkout import set_qualification_sale
+from app.services.billing.plan_features import pilot_enabled
 from app.services.enterprise.audit import record_audit
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -127,6 +130,36 @@ def get_admin_overview(
     db: Session = Depends(get_db),
 ) -> dict:
     return admin_overview(db)
+
+
+class AnnualSaleUpsert(BaseModel):
+    price_version_id: UUID
+    enabled: bool
+
+
+@router.put("/annual-offer")
+def configure_annual_offer(
+    payload: AnnualSaleUpsert, principal: Principal = Depends(require_platform_admin), db: Session = Depends(get_db),
+) -> dict:
+    if not pilot_enabled(db, principal.tenant_id):
+        raise HTTPException(404, "企业年付试点尚未开放")
+    product, price = set_qualification_sale(db, price_id=payload.price_version_id, enabled=payload.enabled)
+    record_audit(
+        db, tenant_id=principal.tenant_id, actor_user_id=principal.user.id,
+        action="billing.annual_offer_configured", resource_type="price_version", resource_id=str(price.id),
+        details={"enabled": payload.enabled, "product_code": product.code},
+    )
+    db.commit()
+    return {"enabled": payload.enabled, "price_version_id": price.id}
+
+
+@router.get("/subscription-metrics")
+def get_subscription_metrics(
+    principal: Principal = Depends(require_platform_admin), db: Session = Depends(get_db),
+) -> dict:
+    if not pilot_enabled(db, principal.tenant_id):
+        raise HTTPException(404, "企业年付试点尚未开放")
+    return subscription_metrics(db)
 
 
 @router.get("/investor-metrics")

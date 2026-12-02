@@ -143,7 +143,9 @@ def _fail_if_called(*_args, **_kwargs):  # pragma: no cover - guard
     raise AssertionError("no source should have been executed in this scenario")
 
 
-def _stub_run(monkeypatch, *, entries: int, pages_read: int, pages_available: int, error_kind=None):
+def _stub_run(
+    monkeypatch, *, entries: int, pages_read: int, pages_available: int, error_kind=None, new_documents: int = 0,
+):
     """Return a fake ``execute_source_run`` yielding one source outcome."""
 
     def fake(db, source, **_kwargs):
@@ -152,6 +154,7 @@ def _stub_run(monkeypatch, *, entries: int, pages_read: int, pages_available: in
             status="no_update" if entries == 0 else "success",
             pages_fetched=pages_read,
             list_entries=entries,
+            new_documents=new_documents,
             pages_available=pages_available,
             error_kind=error_kind,
             error="list page returned no candidate documents" if entries == 0 else None,
@@ -272,7 +275,7 @@ def test_repeated_empty_pages_park_the_cursor_instead_of_looping_forever(db, cat
     backfill.write_cursor(state, cursor)
     db.commit()
     monkeypatch.undo()
-    _stub_run(monkeypatch, entries=5, pages_read=1, pages_available=0, error_kind=None)
+    _stub_run(monkeypatch, entries=5, pages_read=1, pages_available=0, new_documents=1)
     report = backfill.run_batch(db, catalog, config=config)
     assert report.sources[0].stop_reason == "batch_complete"
     cursor = backfill.read_cursor(db.get(PolicySourceState, SOURCE_IDS[0]))
