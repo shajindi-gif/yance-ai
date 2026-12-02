@@ -51,6 +51,7 @@ export default function DashboardPage() {
           <span>按实效排序 · 同城 / 窗口 / 可申报优先</span>
         </Link>
       </div>
+      {home.agency_delegation_enabled && <p><Link href="/agency">打开服务机构协作</Link></p>}
       <AskBox key={home.company?.id || 'empty'} home={home} refresh={refresh} conversationId={conversation} selectCompany={id => { setCompanyId(id); setConversation(undefined); }} />
       <div className={styles.cards}>
         <Link className={styles.card} href="/opportunities">已记录符合<strong>{home.cards.eligible_count}</strong><small>仅计当前画像及有效政策版本的明确符合记录；不代表政府认定。</small><small>{home.cards.highest_amount_wan === null ? '资助上限待核实' : `条款最高上限 ${home.cards.highest_amount_wan.toLocaleString('zh-CN')} 万元，非预计到账`}</small></Link>

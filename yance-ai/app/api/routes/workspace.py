@@ -37,6 +37,7 @@ from app.models.models import (
 from app.services.consultant import evidence_answers as local_evidence
 from app.services.consultant.router import answer as consultant_answer
 from app.services.consultant.router import classify_intent
+from app.services.enterprise.agency_delegation import access_options
 from app.services.enterprise.audit import record_audit
 from app.services.enterprise.flags import effective_flags
 from app.services.llm.budget import LLMLimitExceeded, llm_budget_scope
@@ -166,7 +167,9 @@ def home(
         .order_by(Conversation.created_at.desc())
         .limit(5)
     ).all()
+    agency_access = access_options(db, principal)
     return {
+        "agency_delegation_enabled": agency_access["can_manage"] or agency_access["can_receive"],
         "tenant": {"id": str(tenant.id), "name": tenant.name},
         "user_id": str(principal.user.id),
         "companies": [{"id": str(c.id), "name": c.name} for c in companies],

@@ -1,3 +1,5 @@
+# Customer-authorized agency access.
+from app.models.agency import AgencyDelegation  # noqa: F401
 from app.models.models import (  # noqa: F401
     AgentRun,
     AnalyticsEvent,

@@ -9,12 +9,28 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 export interface WorkspaceHome {
   tenant: {id: string; name: string}; user_id: string;
   companies: {id: string; name: string}[]; company: {id: string; name: string} | null;
-  ask_enabled: boolean; can_ask: boolean; local_evidence_enabled?: boolean;
+  ask_enabled: boolean; can_ask: boolean; local_evidence_enabled?: boolean; agency_delegation_enabled?: boolean;
   cards: {eligible_count: number; highest_amount_wan: number | null; deadline_count: number; nearest_deadline: string | null; missing_evidence_count: number};
   projects: {id: string; title: string; status: string}[];
   conversations: {id: string; title: string; status: string}[];
   next_action: {title: string; href: string};
 }
+export interface AgencyContext {
+  can_grant: boolean; can_receive: boolean; can_manage: boolean; recipient_id: string | null;
+}
+export interface AgencyGrant {
+  id: string; company_id: string; company_name: string; counterparty_name: string;
+  scope: "readiness_project_summary"; status: "active" | "expired" | "revoked" | "paused";
+  expires_at: string; revoked_at: string | null;
+}
+export interface AgencyGrantPage { items: AgencyGrant[]; next_cursor: string | null }
+export interface AgencyGrantDetails extends AgencyGrant {
+  summary: {
+    profile_published: boolean; profile_completeness: number | null;
+    project_total: number; project_in_review: number; project_submitted: number; pending_requirements: number;
+  };
+}
+
 export interface SavedConversation {
   id: string; company_id: string; status: string;
   messages: {role: string; content: string; citations: Citation[]}[];
@@ -1612,6 +1628,33 @@ class ApiClient {
   }
 
   // Tenant
+  async agencyContext(signal?: AbortSignal) {
+    return this.request<AgencyContext>("/agency-delegations/context", {signal, cache:"no-store"});
+  }
+
+  async agencyRecipient(id: string) {
+    return this.request<{id: string; name: string}>(`/agency-delegations/recipient/${encodeURIComponent(id)}`, {cache:"no-store"});
+  }
+
+  async agencyGrants(companyId: string | null, cursor?: string, signal?: AbortSignal) {
+    const location = companyId ? `outgoing/${encodeURIComponent(companyId)}` : "incoming";
+    return this.request<AgencyGrantPage>(`/agency-delegations/${location}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, {signal, cache:"no-store"});
+  }
+
+  async grantAgency(companyId: string, input: {agency_id: string; recipient_name: string; expires_at: string; confirmed: true}) {
+    return this.request<AgencyGrant>(`/agency-delegations/outgoing/${encodeURIComponent(companyId)}`, {
+      method: "POST", body: JSON.stringify(input),
+    });
+  }
+
+  async revokeAgency(companyId: string, id: string) {
+    return this.request(`/agency-delegations/outgoing/${encodeURIComponent(companyId)}/${encodeURIComponent(id)}/revoke`, {method: "POST"});
+  }
+
+  async agencyGrantDetails(id: string, signal?: AbortSignal) {
+    return this.request<AgencyGrantDetails>(`/agency-delegations/incoming/${encodeURIComponent(id)}`, {signal, cache:"no-store"});
+  }
+
   async getWorkspaceHome(companyId?: string, signal?: AbortSignal): Promise<WorkspaceHome> {
     return this.request(`/workspace/home${companyId ? `?company_id=${encodeURIComponent(companyId)}` : ''}`, {signal});
   }
