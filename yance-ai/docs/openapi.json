@@ -2036,6 +2036,18 @@
             "title": "Intellectual Property",
             "type": "array"
           },
+          "niche_market_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Niche Market Since"
+          },
           "projects": {
             "items": {
               "type": "string"
@@ -2055,6 +2067,19 @@
               }
             ],
             "title": "Province"
+          },
+          "qualified_equity_financing_3y": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualified Equity Financing 3Y"
           },
           "rd_expense_amount": {
             "anyOf": [
@@ -5527,6 +5552,26 @@
           "required_headers"
         ],
         "title": "PresignedUploadOut",
+        "type": "object"
+      },
+      "QualificationTaskRequest": {
+        "properties": {
+          "criterion_key": {
+            "pattern": "^[a-z][a-z0-9_]{0,59}$",
+            "title": "Criterion Key",
+            "type": "string"
+          },
+          "qualification_key": {
+            "pattern": "^[a-z][a-z0-9_]{0,59}$",
+            "title": "Qualification Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qualification_key",
+          "criterion_key"
+        ],
+        "title": "QualificationTaskRequest",
         "type": "object"
       },
       "RefundRequest": {
@@ -11478,6 +11523,82 @@
         ]
       }
     },
+    "/api/v1/companies/{company_id}/qualification-evidence-tasks": {
+      "post": {
+        "operationId": "create_qualification_task_api_v1_companies__company_id__qualification_evidence_tasks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualificationTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Qualification Task Api V1 Companies  Company Id  Qualification Evidence Tasks Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Qualification Task",
+        "tags": [
+          "company"
+        ]
+      }
+    },
     "/api/v1/consultant/ask": {
       "post": {
         "operationId": "ask_consultant_api_v1_consultant_ask_post",
@@ -17103,6 +17224,72 @@
           }
         ],
         "summary": "Accept Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/complete-qualification-evidence": {
+      "post": {
+        "operationId": "complete_qualification_evidence_api_v1_tasks__task_id__complete_qualification_evidence_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Complete Qualification Evidence Api V1 Tasks  Task Id  Complete Qualification Evidence Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Complete Qualification Evidence",
         "tags": [
           "tasks"
         ]

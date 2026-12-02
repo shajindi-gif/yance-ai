@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Badge } from "@/components/ui/Badge";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import flow from "@/components/workspace/CoreWorkflow.module.css";
@@ -18,6 +20,9 @@ const STATUS: Record<CheckupStatus, { label: string; tone: "success" | "danger" 
 const SOURCE_NOTE: Record<string, string> = {
   policy_not_found: "政策库中尚未收录这份认定办法的原文，本项暂不判断。",
   integrity_failed: "政策原文校验未通过，本项暂不判断。",
+  policy_inactive: "当前政策版本未生效或已失效，本项暂不判断。",
+  policy_superseded: "旧版认定规则已被替代，请核对主管部门当年通知。",
+  source_conflict: "政策库中有多个不同的候选原文，本项等待复核。",
 };
 
 type State =
@@ -27,15 +32,24 @@ type State =
   | { phase: "ready"; data: Checkup };
 
 /** Free qualification self-check. Hidden entirely when the feature is off. */
-export default function QualificationCheckup({ companyId, refreshKey }: { companyId: string; refreshKey: number }) {
+export default function QualificationCheckup({ companyId, refreshKey, onReadiness }: {
+  companyId: string; refreshKey: number; onReadiness: (enabled: boolean) => void;
+}) {
   const [state, setState] = useState<State>({ phase: "loading" });
+  const [tasks, setTasks] = useState<Record<string, string>>({});
+  const [taskError, setTaskError] = useState("");
+  const [busy, setBusy] = useState("");
+  const taskRequest = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     api
       .getQualificationCheckup(companyId)
       .then((data) => {
-        if (!cancelled) setState(data ? { phase: "ready", data } : { phase: "hidden" });
+        if (!cancelled) {
+          setState(data ? { phase: "ready", data } : { phase: "hidden" });
+          onReadiness(data?.readiness_enabled === true);
+        }
       })
       .catch((error: unknown) => {
         if (!cancelled) setState({ phase: "error", message: error instanceof Error ? error.message : "资质体检暂不可用" });
@@ -43,7 +57,23 @@ export default function QualificationCheckup({ companyId, refreshKey }: { compan
     return () => {
       cancelled = true;
     };
-  }, [companyId, refreshKey]);
+  }, [companyId, refreshKey, onReadiness]);
+
+  async function createTask(qualification: string, criterion: string, key: string) {
+    if (taskRequest.current) return;
+    taskRequest.current = true;
+    setBusy(key);
+    setTaskError("");
+    try {
+      const result = await api.createQualificationEvidenceTask(companyId, qualification, criterion);
+      setTasks(current => ({...current, [key]: result.task_id}));
+    } catch (error) {
+      setTaskError(error instanceof Error ? error.message : "暂时无法创建补证任务，可以重试。");
+    } finally {
+      taskRequest.current = false;
+      setBusy("");
+    }
+  }
 
   if (state.phase === "hidden" || state.phase === "loading") return null;
 
@@ -57,6 +87,7 @@ export default function QualificationCheckup({ companyId, refreshKey }: { compan
       ) : (
         <div className={content.stack}>
           <InlineAlert tone="info">{state.data.disclaimer}</InlineAlert>
+          {taskError && <InlineAlert>{taskError}</InlineAlert>}
           {state.data.qualifications.map((qualification) => (
             <article className={content.card} key={qualification.key}>
               <div className={content.cardHeader}>
@@ -73,6 +104,7 @@ export default function QualificationCheckup({ companyId, refreshKey }: { compan
                   </p>
                 </div>
                 <div className={flow.inlineMeta}>
+                  {qualification.review_status === "draft" && qualification.readiness && <Badge tone="warning">未经专家复核</Badge>}
                   {qualification.held && <Badge tone="success">已持有</Badge>}
                   {qualification.estimated_expiry && <Badge tone="info">预计 {qualification.estimated_expiry} 到期</Badge>}
                 </div>
@@ -80,8 +112,16 @@ export default function QualificationCheckup({ companyId, refreshKey }: { compan
               {SOURCE_NOTE[qualification.source_status] && (
                 <p className={content.cardIntro}>{SOURCE_NOTE[qualification.source_status]}</p>
               )}
+              {qualification.readiness && <p className={content.cardIntro}>
+                已满足 {qualification.readiness.met} 项 · 可判断 {qualification.readiness.assessable} 项 · 缺信息 {qualification.readiness.missing_info} 项 · 需人工判断 {qualification.readiness.needs_review} 项 · 原文未核验 {qualification.readiness.source_unverified} 项
+                <br />可判断包含已满足和有差距的分项。
+              </p>}
               <div className={flow.criteriaList}>
-                {qualification.criteria.map((criterion) => (
+                {qualification.criteria.map((criterion) => {
+                  const taskKey = `${companyId}:${qualification.key}:${criterion.key}`;
+                  const eligibleForTask = state.data.can_create_evidence_tasks && criterion.source &&
+                    (criterion.status === "gap" || criterion.status === "missing_info");
+                  return (
                   <div className={flow.criterion} key={criterion.key}>
                     <div>
                       <strong>{criterion.name}</strong>
@@ -95,9 +135,19 @@ export default function QualificationCheckup({ companyId, refreshKey }: { compan
                     </div>
                     <div className={flow.inlineMeta}>
                       <Badge tone={STATUS[criterion.status].tone}>{STATUS[criterion.status].label}</Badge>
+                      {qualification.review_status === "expert_reviewed" && criterion.review_status === "draft" && <Badge tone="warning">分项待复核</Badge>}
+                      {tasks[taskKey] ? (
+                        <ButtonLink href={`/tasks/${encodeURIComponent(tasks[taskKey])}`} variant="secondary">查看补证任务</ButtonLink>
+                      ) : eligibleForTask && (
+                        <Button type="button" variant="secondary" disabled={!!busy}
+                          onClick={() => void createTask(qualification.key, criterion.key, taskKey)}>
+                          {busy === taskKey ? "正在创建…" : "创建补证任务"}
+                        </Button>
+                      )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
               {qualification.notes.map((note) => (
                 <p className={content.meta} key={note}>{note}</p>

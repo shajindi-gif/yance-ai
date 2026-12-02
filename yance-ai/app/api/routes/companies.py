@@ -1,12 +1,13 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, get_principal, require_roles
 from app.core.db import get_db
-from app.models.models import Company, CompanyProfileVersion, UserRole
+from app.models.models import Company, CompanyProfileVersion, Task, UserRole
 from app.schemas.schemas import (
     CompanyCreate,
     CompanyOut,
@@ -23,6 +24,7 @@ from app.services.company_profiles import (
     publish_company_profile,
 )
 from app.services.enterprise.flags import effective_flags
+from app.services.qualifications.catalog import EXTENDED_FLAG
 from app.services.qualifications.checkup import run_checkup
 
 router = APIRouter(prefix="/companies", tags=["company"])
@@ -115,12 +117,26 @@ def get_qualification_checkup(
     db: Session = Depends(get_db),
 ) -> dict:
     """Free self-check against verbatim policy text; never an eligibility decision."""
-    if not effective_flags(db, principal.tenant_id).get("qualification_checkup", False):
+    flags = effective_flags(db, principal.tenant_id)
+    if not flags.get("qualification_checkup", False):
         raise HTTPException(status_code=404, detail="Not found")
     company = _tenant_company(db, company_id, principal.tenant_id)
     profile = get_or_create_company_profile(db, company)
     db.commit()
-    result = run_checkup(db, tenant_id=principal.tenant_id, profile=profile.draft_json or {})
+    expanded = flags.get(EXTENDED_FLAG, False)
+    result = run_checkup(db, tenant_id=principal.tenant_id, profile=profile.draft_json or {}, expanded=expanded)
+    if expanded:
+        result["can_create_evidence_tasks"] = principal.role in {UserRole.owner, UserRole.admin, UserRole.member}
+        result["readiness_enabled"] = True
+        for item in result["qualifications"]:
+            counts = item["counts"]
+            item["readiness"] = {
+                "met": counts.get("met", 0),
+                "assessable": counts.get("met", 0) + counts.get("gap", 0),
+                "missing_info": counts.get("missing_info", 0),
+                "needs_review": counts.get("needs_review", 0),
+                "source_unverified": counts.get("source_unverified", 0),
+            }
     record_event(
         db,
         tenant_id=principal.tenant_id,
@@ -141,12 +157,69 @@ def get_annual_roadmap(
     """Next 12 months of dates already on record for this company, each labelled with its source."""
     from app.services.qualifications.roadmap import build_roadmap
 
-    if not effective_flags(db, principal.tenant_id).get("qualification_checkup", False):
+    flags = effective_flags(db, principal.tenant_id)
+    if not flags.get("qualification_checkup", False):
         raise HTTPException(status_code=404, detail="Not found")
     company = _tenant_company(db, company_id, principal.tenant_id)
     profile = get_or_create_company_profile(db, company)
     db.commit()
-    return {"company_id": str(company.id), **build_roadmap(db, company=company, profile=profile.draft_json or {})}
+    return {"company_id": str(company.id), **build_roadmap(
+        db, company=company, profile=profile.draft_json or {}, expanded=flags.get(EXTENDED_FLAG, False),
+    )}
+
+
+class QualificationTaskRequest(BaseModel):
+    qualification_key: str = Field(pattern=r"^[a-z][a-z0-9_]{0,59}$")
+    criterion_key: str = Field(pattern=r"^[a-z][a-z0-9_]{0,59}$")
+
+
+@router.post("/{company_id}/qualification-evidence-tasks")
+def create_qualification_task(
+    company_id: UUID,
+    payload: QualificationTaskRequest,
+    principal: Principal = Depends(require_roles(UserRole.owner, UserRole.admin, UserRole.member)),
+    db: Session = Depends(get_db),
+) -> dict:
+    flags = effective_flags(db, principal.tenant_id)
+    if not flags.get("qualification_checkup") or not flags.get(EXTENDED_FLAG):
+        raise HTTPException(404, "资质准备度尚未开放")
+    # The lock serializes task creation for the same company.
+    company = db.scalar(select(Company).where(
+        Company.id == company_id, Company.tenant_id == principal.tenant_id,
+    ).with_for_update())
+    if company is None:
+        raise HTTPException(404, "企业不存在")
+    profile = get_or_create_company_profile(db, company)
+    result = run_checkup(db, tenant_id=principal.tenant_id, profile=profile.draft_json or {}, expanded=True)
+    qualification = next((item for item in result["qualifications"] if item["key"] == payload.qualification_key), None)
+    criterion = next((item for item in qualification["criteria"] if item["key"] == payload.criterion_key), None) if qualification else None
+    if not criterion:
+        raise HTTPException(404, "资质条件不存在")
+    if criterion["status"] not in {"gap", "missing_info"} or not criterion["source"]:
+        raise HTTPException(409, "当前条件没有可转为补证任务的缺口")
+    task = db.scalar(select(Task).where(
+        Task.company_id == company.id, Task.tenant_id == principal.tenant_id,
+        Task.task_type == "qualification_evidence", Task.status == "pending_evidence",
+        Task.input_data["qualification_key"].as_string() == payload.qualification_key,
+        Task.input_data["criterion_key"].as_string() == payload.criterion_key,
+    ).order_by(Task.created_at).limit(1))
+    if not task:
+        task = Task(
+            tenant_id=principal.tenant_id, user_id=principal.user.id, company_id=company.id,
+            title=f"补充证明 · {qualification['name']} · {criterion['name']}",
+            description=criterion["reason"], status="pending_evidence", task_type="qualification_evidence",
+            current_stage="待企业补充证明", payment_status="not_required",
+            input_data={
+                "qualification_key": payload.qualification_key, "criterion_key": payload.criterion_key,
+                "policy_version_id": qualification["policy"]["version_id"], "source": criterion["source"],
+                "due_on": None,
+            },
+        )
+        db.add(task)
+        db.flush()
+    response = {"task_id": str(task.id), "status": task.status}
+    db.commit()
+    return response
 
 
 @router.put("/{company_id}/profile", response_model=CompanyProfileOut)

@@ -16,6 +16,8 @@ import api, { type TaskSummary } from "@/lib/api";
 type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const STATUS_MAP: Record<string, { label: string; tone: BadgeTone }> = {
+  pending_evidence: { label: "待补证", tone: "warning" },
+  evidence_completed: { label: "已完成", tone: "success" },
   queued: { label: "排队中", tone: "warning" },
   running: { label: "执行中", tone: "info" },
   delivered: { label: "待验收", tone: "success" },

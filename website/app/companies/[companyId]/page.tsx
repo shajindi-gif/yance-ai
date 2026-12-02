@@ -39,6 +39,8 @@ const EMPTY_PROFILE: CompanyProfileData = {
   core_products: [],
   rd_summary: null,
   rd_expense_ratio: null,
+  niche_market_since: null,
+  qualified_equity_financing_3y: null,
   tech_staff_ratio: null,
   high_tech_revenue_ratio: null,
   total_assets: null,
@@ -51,6 +53,8 @@ const EMPTY_PROFILE: CompanyProfileData = {
 };
 
 const QUALIFICATION_FIELDS = [
+  "niche_market_since",
+  "qualified_equity_financing_3y",
   "tech_staff_ratio",
   "high_tech_revenue_ratio",
   "total_assets",
@@ -111,6 +115,7 @@ export default function CompanyProfilePage() {
   const [supportsDistrict, setSupportsDistrict] = useState(false);
   const [step, setStep] = useState<StepId>("basic");
   const [checkupKey, setCheckupKey] = useState(0);
+  const [readiness, setReadiness] = useState(false);
 
   const load = async () => {
     const [companyResult, profileResult, versionResult, capabilities] = await Promise.all([
@@ -415,6 +420,20 @@ export default function CompanyProfilePage() {
 
           {step === "rd" && (
             <>
+              {readiness && (
+                <>
+                  <div className={flow.field}>
+                    <label htmlFor="profile-niche-since">开始从事特定细分市场的日期</label>
+                    <input id="profile-niche-since" type="date" value={draft.niche_market_since || ""} onChange={(event) => setValue("niche_market_since", event.target.value || null)} />
+                  </div>
+                  <div className={flow.field}>
+                    <label htmlFor="profile-qualifying-equity">近三年合格机构投资者实缴的新增股权融资（元）</label>
+                    <input id="profile-qualifying-equity" type="number" min="0" max="1000000000000" step="0.01"
+                      value={draft.qualified_equity_financing_3y ?? ""}
+                      onChange={(event) => setValue("qualified_equity_financing_3y", event.target.value === "" ? null : Number(event.target.value))} />
+                  </div>
+                </>
+              )}
               <div className={flow.field}>
                 <label htmlFor="profile-rd-ratio">研发费用占比（%）</label>
                 <input id="profile-rd-ratio" type="number" min="0" max="100" step="0.1" value={draft.rd_expense_ratio ?? ""} onChange={(event) => setValue("rd_expense_ratio", event.target.value === "" ? null : Number(event.target.value))} />
@@ -489,7 +508,7 @@ export default function CompanyProfilePage() {
         </div>
       </section>
 
-      <QualificationCheckup companyId={companyId} refreshKey={checkupKey} />
+      <QualificationCheckup companyId={companyId} refreshKey={checkupKey} onReadiness={setReadiness} />
       <AnnualRoadmap companyId={companyId} refreshKey={checkupKey} />
 
       <section className={content.section}>

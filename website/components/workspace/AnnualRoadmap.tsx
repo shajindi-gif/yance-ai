@@ -9,6 +9,7 @@ import api, { type AnnualRoadmap as Roadmap, type RoadmapItem, type RoadmapSourc
 
 const SOURCE: Record<RoadmapSource, { label: string; tone: "success" | "warning" | "info" | "neutral" }> = {
   official: { label: "官方截止", tone: "info" },
+  obligation: { label: "资质义务", tone: "info" },
   internal: { label: "我方计划", tone: "neutral" },
   estimated: { label: "估算", tone: "warning" },
   suggested: { label: "建议", tone: "neutral" },
@@ -49,7 +50,7 @@ export default function AnnualRoadmap({ companyId, refreshKey }: { companyId: st
       </div>
       <div className={content.card}>
         <p className={content.cardIntro}>
-          只列出系统里已有的日期：申报任务、已匹配政策的截止日、资质到期估算。各地申报通知以发布部门为准。
+          汇总已记录的申报日期、政策截止日和资质事项。各地申报通知以发布部门为准。
         </p>
         {roadmap.items.length === 0 ? (
           <p className={content.meta}>
@@ -66,13 +67,30 @@ export default function AnnualRoadmap({ companyId, refreshKey }: { companyId: st
                       {item.date}　{link ? <Link className={flow.link} href={link}>{item.title}</Link> : item.title}
                     </strong>
                     <p>{item.detail}</p>
+                    {item.source_url && <a className={flow.link} href={item.source_url} target="_blank" rel="noreferrer">查看依据</a>}
                   </div>
                   <div className={flow.inlineMeta}>
                     <Badge tone={SOURCE[item.source].tone}>{SOURCE[item.source].label}</Badge>
+                    {item.review_status === "draft" && <Badge tone="warning">未经专家复核</Badge>}
                   </div>
                 </div>
               );
             })}
+          </div>
+        )}
+        {!!roadmap.obligations_pending?.length && (
+          <div className={flow.criteriaList}>
+            <h3>待确认日期</h3>
+            {roadmap.obligations_pending.map(item => (
+              <div className={flow.criterion} key={item.title}>
+                <div>
+                  <strong>{item.title}</strong>
+                  <p>{item.detail}</p>
+                  {item.source_url && <a className={flow.link} href={item.source_url} target="_blank" rel="noreferrer">查看依据</a>}
+                </div>
+                {item.review_status === "draft" && <Badge tone="warning">未经专家复核</Badge>}
+              </div>
+            ))}
           </div>
         )}
       </div>

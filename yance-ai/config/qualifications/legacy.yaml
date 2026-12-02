@@ -1,0 +1,163 @@
+qualifications:
+- key: high_tech
+  name: 高新技术企业
+  policy_titles:
+  - 高新技术企业认定管理办法
+  reference: 《高新技术企业认定管理办法》（国科发火〔2016〕32号）
+  held_field: high_tech_status
+  criteria:
+  - key: founded
+    name: 注册成立一年以上
+    kind: min_years_since
+    anchor: 注册成立一年以上
+    fact: founded_date
+    threshold: 1
+    unit: 年
+    source_policy_title: 高新技术企业认定管理办法
+  - key: core_ip
+    name: 拥有核心支持作用的知识产权
+    kind: listed_items
+    anchor: 核心支持作用的知识产权
+    fact: intellectual_property
+    note: 需确认这些知识产权对主要产品（服务）在技术上发挥核心支持作用
+    source_policy_title: 高新技术企业认定管理办法
+  - key: tech_field
+    name: 技术属于国家重点支持的高新技术领域
+    kind: manual
+    anchor: 国家重点支持的高新技术领域
+    source_policy_title: 高新技术企业认定管理办法
+  - key: tech_staff
+    name: 科技人员占职工总数比例
+    kind: min
+    anchor: 职工总数的比例不低于10%
+    fact: tech_staff_ratio
+    threshold: 10
+    unit: '%'
+    source_policy_title: 高新技术企业认定管理办法
+  - key: rd_ratio
+    name: 研发费用占销售收入比例
+    kind: rd_tiered
+    fact: rd_expense_ratio
+    tiers:
+    - - 50000000
+      - 5
+      - 比例不低于5%
+    - - 200000000
+      - 4
+      - 比例不低于4%
+    - - null
+      - 3
+      - 比例不低于3%
+    note: 认定办法按近三个会计年度合计计算；画像中只有一个比例，请按三年合计核对
+    source_policy_title: 高新技术企业认定管理办法
+  - key: high_tech_revenue
+    name: 高新技术产品（服务）收入占比
+    kind: min
+    anchor: 同期总收入的比例不低于60%
+    fact: high_tech_revenue_ratio
+    threshold: 60
+    unit: '%'
+    source_policy_title: 高新技术企业认定管理办法
+  - key: innovation
+    name: 创新能力评价达到要求
+    kind: manual
+    anchor: 创新能力评价应达到相应要求
+    source_policy_title: 高新技术企业认定管理办法
+  - key: no_incident
+    name: 申请前一年内无重大安全、质量事故或严重环境违法
+    kind: manual
+    anchor: 重大安全、重大质量事故或严重环境违法行为
+    source_policy_title: 高新技术企业认定管理办法
+  certified_field: high_tech_certified_at
+  validity_years: 3
+  anchor: 注册成立一年以上
+  source:
+    issuer: 科技部 财政部 税务总局
+    effective_on: 2016-01-01
+    urls:
+    - https://www.fxhz.gov.cn/content/2024/918017.html
+    - https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2016/201602/t20160205_123998.html
+    - https://most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2016/201602/t20160205_123998.html
+- key: tech_sme
+  name: 科技型中小企业
+  policy_titles:
+  - 科技型中小企业评价办法
+  reference: 《科技型中小企业评价办法》
+  held_field: tech_sme_status
+  criteria:
+  - key: staff
+    name: 职工总数
+    kind: max
+    anchor: 职工总数不超过500人
+    fact: employee_count
+    threshold: 500
+    unit: 人
+    source_policy_title: 科技型中小企业评价办法
+  - key: revenue
+    name: 年销售收入
+    kind: max
+    anchor: 年销售收入不超过2亿元
+    fact: annual_revenue
+    threshold: 200000000
+    unit: 元
+    source_policy_title: 科技型中小企业评价办法
+  - key: assets
+    name: 资产总额
+    kind: max
+    anchor: 资产总额不超过2亿元
+    fact: total_assets
+    threshold: 200000000
+    unit: 元
+    source_policy_title: 科技型中小企业评价办法
+  - key: score
+    name: 综合评价得分
+    kind: manual
+    anchor: 综合评价得分不低于60分
+    source_policy_title: 科技型中小企业评价办法
+  notes:
+  - 科技型中小企业每年需重新评价，各地评价时间不同，本体检不做到期提醒。
+  anchor: 职工总数不超过500人
+  source:
+    issuer: 科技部 财政部 国家税务总局
+    effective_on: 2017-05-10
+    urls:
+    - https://www.szns.gov.cn/ztzl/nsrdzt/2026ggpyfwzq/zczq/content/post_12861834.html
+    - https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2017/201705/t20170510_132709.html
+    - https://most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2017/201705/t20170510_132709.html
+- key: specialized_sme
+  name: 专精特新中小企业
+  policy_titles:
+  - 优质中小企业梯度培育管理暂行办法
+  reference: 《优质中小企业梯度培育管理暂行办法》
+  held_field: specialized_sme_status
+  criteria:
+  - key: niche_years
+    name: 从事特定细分市场时间达到 2 年以上
+    kind: manual
+    anchor: 从事特定细分市场时间达到2年以上
+    source_policy_title: 优质中小企业梯度培育管理暂行办法
+  - key: rd_amount
+    name: 上年度研发费用总额
+    kind: min
+    anchor: 研发费用总额不低于100万元
+    fact: rd_expense_amount
+    threshold: 1000000
+    unit: 元
+    source_policy_title: 优质中小企业梯度培育管理暂行办法
+  - key: rd_ratio
+    name: 研发费用占营业收入比重
+    kind: min
+    anchor: 占营业收入总额比重不低于3%
+    fact: rd_expense_ratio
+    threshold: 3
+    unit: '%'
+    source_policy_title: 优质中小企业梯度培育管理暂行办法
+  - key: score
+    name: 专精特新评价指标得分
+    kind: manual
+    anchor: 得分达到60分以上
+    source_policy_title: 优质中小企业梯度培育管理暂行办法
+  certified_field: specialized_sme_certified_at
+  validity_years: 3
+  ends_on: '2026-04-01'
+  anchor: 优质中小企业梯度培育管理暂行办法

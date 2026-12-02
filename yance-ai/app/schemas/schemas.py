@@ -138,6 +138,8 @@ class CompanyProfileData(BaseModel):
     high_tech_revenue_ratio: float | None = Field(default=None, ge=0, le=100)
     total_assets: float | None = Field(default=None, ge=0)
     rd_expense_amount: float | None = Field(default=None, ge=0)
+    niche_market_since: date | None = None
+    qualified_equity_financing_3y: float | None = Field(default=None, ge=0, le=1_000_000_000_000, allow_inf_nan=False)
     high_tech_certified_at: date | None = None
     specialized_sme_certified_at: date | None = None
     talent_summary: str | None = Field(default=None, max_length=4000)

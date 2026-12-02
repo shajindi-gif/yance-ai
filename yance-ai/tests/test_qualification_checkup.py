@@ -118,12 +118,11 @@ def test_criteria_are_judged_only_against_verified_source_text():
         assert source["anchor"] in source["quote"]
 
     # Measures not in the policy library are never judged, whatever the profile says.
-    for key in ("tech_sme", "specialized_sme"):
+    for key, expected in (("tech_sme", "policy_not_found"), ("specialized_sme", "policy_superseded")):
         qualification = _by_key(result, key)
-        assert qualification["source_status"] == "policy_not_found"
+        assert qualification["source_status"] == expected
         assert {item["status"] for item in qualification["criteria"]} == {"source_unverified"}
         assert all(item["source"] is None for item in qualification["criteria"])
-        assert all("尚未收录" in item["reason"] for item in qualification["criteria"])
 
 
 def test_missing_anchor_is_not_judged_even_when_figures_look_fine():
@@ -177,9 +176,9 @@ def test_tampered_policy_text_is_not_used_as_a_source():
     client = TestClient(app)
     headers, company = _register(client)
     _enable(company["tenant_id"])
-    text = "（专精特新合成样例）上年度研发费用总额不低于100万元。"
+    text = "（科技型中小企业合成样例）职工总数不超过500人。"
     with SessionLocal() as db:
-        policy = Policy(title="优质中小企业梯度培育管理暂行办法（合成）", status="published", content=text)
+        policy = Policy(title="科技型中小企业评价办法（合成）", status="published", content=text)
         db.add(policy)
         db.flush()
         db.add(PolicyVersion(policy_id=policy.id, version=1, title=policy.title, content=text, status="published",
@@ -187,10 +186,10 @@ def test_tampered_policy_text_is_not_used_as_a_source():
         db.commit()
         policy_id = policy.id
     try:
-        _profile(client, headers, company["id"], rd_expense_amount=2_000_000)
-        srdi = _by_key(client.get(f"/api/v1/companies/{company['id']}/qualification-checkup", headers=headers).json(), "specialized_sme")
-        assert srdi["source_status"] == "integrity_failed"
-        assert {item["status"] for item in srdi["criteria"]} == {"source_unverified"}
+        _profile(client, headers, company["id"], employee_count=200)
+        tech_sme = _by_key(client.get(f"/api/v1/companies/{company['id']}/qualification-checkup", headers=headers).json(), "tech_sme")
+        assert tech_sme["source_status"] == "integrity_failed"
+        assert {item["status"] for item in tech_sme["criteria"]} == {"source_unverified"}
     finally:
         with SessionLocal() as db:
             db.query(PolicyVersion).filter(PolicyVersion.policy_id == policy_id).delete()

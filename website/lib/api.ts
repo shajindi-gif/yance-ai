@@ -365,6 +365,8 @@ export interface CompanyProfileData {
   core_products: string[];
   rd_summary: string | null;
   rd_expense_ratio: number | null;
+  niche_market_since?: string | null;
+  qualified_equity_financing_3y?: number | null;
   tech_staff_ratio?: number | null;
   high_tech_revenue_ratio?: number | null;
   total_assets?: number | null;
@@ -378,10 +380,13 @@ export interface CompanyProfileData {
 
 export type CheckupStatus = 'met' | 'gap' | 'missing_info' | 'needs_review' | 'source_unverified';
 
+export type QualificationReviewStatus = "draft" | "expert_reviewed";
+
 export interface QualificationCriterion {
   key: string;
   name: string;
   status: CheckupStatus;
+  review_status?: QualificationReviewStatus;
   reason: string;
   source: { anchor: string; quote: string; char_start: number; char_end: number } | null;
 }
@@ -390,26 +395,30 @@ export interface QualificationResult {
   key: string;
   name: string;
   reference: string;
-  source_status: 'verified' | 'policy_not_found' | 'integrity_failed';
+  source_status: 'verified' | 'policy_not_found' | 'integrity_failed' | 'policy_superseded' | 'policy_inactive' | 'source_conflict';
   policy: { id: string; title: string; version: number; source_url: string | null } | null;
   held: boolean;
   certified_at: string | null;
   estimated_expiry: string | null;
   criteria: QualificationCriterion[];
   counts: Partial<Record<CheckupStatus, number>>;
+  review_status?: QualificationReviewStatus;
+  readiness?: Record<"met" | "assessable" | "missing_info" | "needs_review" | "source_unverified", number>;
   notes: string[];
 }
 
-export type RoadmapSource = 'internal' | 'official' | 'estimated' | 'suggested';
+export type RoadmapSource = 'internal' | 'official' | 'estimated' | 'suggested' | 'obligation';
 
 export interface RoadmapItem {
   date: string;
-  kind: 'application_due' | 'milestone' | 'policy_deadline' | 'renewal_prep' | 'qualification_expiry';
+  kind: 'application_due' | 'milestone' | 'policy_deadline' | 'renewal_prep' | 'qualification_expiry' | 'annual_obligation';
   source: RoadmapSource;
   title: string;
   detail: string;
   entity_type: string | null;
   entity_id: string | null;
+  review_status?: QualificationReviewStatus;
+  source_url?: string | null;
 }
 
 export interface AnnualRoadmap {
@@ -417,6 +426,7 @@ export interface AnnualRoadmap {
   generated_on: string;
   horizon_end: string;
   items: RoadmapItem[];
+  obligations_pending?: Omit<RoadmapItem, "date">[];
 }
 
 export interface PolicyChangeField {
@@ -441,6 +451,8 @@ export interface QualificationCheckup {
   disclaimer: string;
   generated_on: string;
   qualifications: QualificationResult[];
+  readiness_enabled?: boolean;
+  can_create_evidence_tasks?: boolean;
 }
 
 export interface CompanyProfile {
@@ -1043,6 +1055,7 @@ export interface AgentRunDetail extends AgentRunSummary {
 }
 
 export interface TaskDetail extends TaskSummary {
+  qualification_evidence?: { company_id: string | null; due_on: string | null; source: QualificationCriterion["source"] };
   company_name: string;
   description?: string | null;
   payment_status?: string | null;
@@ -1488,6 +1501,12 @@ class ApiClient {
     }
   }
 
+  async createQualificationEvidenceTask(companyId: string, qualificationKey: string, criterionKey: string) {
+    return this.request<{task_id: string; status: string}>(`/companies/${encodeURIComponent(companyId)}/qualification-evidence-tasks`, {
+      method: "POST", body: JSON.stringify({qualification_key: qualificationKey, criterion_key: criterionKey}),
+    });
+  }
+
   async getAnnualRoadmap(companyId: string): Promise<AnnualRoadmap | null> {
     try {
       return await this.request<AnnualRoadmap>(`/companies/${encodeURIComponent(companyId)}/annual-roadmap`);
@@ -1926,6 +1945,10 @@ class ApiClient {
   // Tasks
   async getTasks(): Promise<TaskSummary[]> {
     return this.request<TaskSummary[]>('/tasks');
+  }
+
+  async completeQualificationEvidence(taskId: string) {
+    return this.request<{task_id: string; status: string}>(`/tasks/${encodeURIComponent(taskId)}/complete-qualification-evidence`, {method: "POST"});
   }
 
   async getTask(taskId: string): Promise<TaskDetail> {

@@ -131,6 +131,11 @@ async def get_task(
         "current_stage": task.current_stage,
         "payment_status": task.payment_status,
         "description": task.description,
+        **({"qualification_evidence": {
+            "company_id": str(company.id) if company else None,
+            "due_on": task.input_data.get("due_on"),
+            "source": task.input_data.get("source"),
+        }} if task.task_type == "qualification_evidence" else {}),
         "company_name": company.name if company else "",
         "deliverables": [
             {
@@ -168,6 +173,27 @@ async def get_task(
         ],
         "created_at": task.created_at.isoformat(),
     }
+
+
+@router.post("/{task_id}/complete-qualification-evidence")
+def complete_qualification_evidence(
+    task_id: uuid.UUID,
+    principal: Principal = Depends(require_roles(UserRole.owner, UserRole.admin, UserRole.member)),
+    db: Session = Depends(get_db),
+) -> dict:
+    task = db.scalar(select(Task).where(
+        Task.id == task_id, Task.tenant_id == principal.tenant_id, Task.task_type == "qualification_evidence",
+    ).with_for_update())
+    if not task:
+        raise HTTPException(404, "补证任务不存在")
+    if task.status not in {"pending_evidence", "evidence_completed"}:
+        raise HTTPException(409, "当前补证任务状态无法完成")
+    if task.status == "pending_evidence":
+        task.status = "evidence_completed"
+        task.current_stage = "已标记完成"
+        task.completed_at = datetime.now(UTC)
+        db.commit()
+    return {"task_id": str(task_id), "status": task.status}
 
 
 @router.post("/{task_id}/execute")
