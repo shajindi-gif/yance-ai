@@ -21,6 +21,7 @@ from app.api.routes import (
     policy_engine,
     qualification_evidence,
     rd_ledger,
+    rd_statement,
     recognition,
     reports,
     sms_auth,
@@ -42,6 +43,7 @@ api_router.include_router(agents.router)
 api_router.include_router(tenants.router)
 api_router.include_router(companies.router)
 api_router.include_router(rd_ledger.router)
+api_router.include_router(rd_statement.router)
 api_router.include_router(ip_register.router)
 api_router.include_router(qualification_evidence.router)
 api_router.include_router(documents.router)

@@ -585,6 +585,25 @@ export interface PolicyChange {
   diff: { added: string[]; removed: string[]; fields: PolicyChangeField[]; truncated: boolean } | null;
 }
 
+export interface RDStatementFact {
+  metric: string; period: string; value: string; unit: string; source: string;
+  quote?: string; start?: number; end?: number; document_id?: string;
+}
+export interface RDStatement {
+  id: string; version: number; signed_at: string | null; current: boolean; deliverable: boolean;
+  content: {
+    title: string; company_name: string; project: { id: string; name: string; code: string };
+    requirements: { title: string; description: string; status: string }[];
+    facts: RDStatementFact[]; blockers: string[];
+    conflicts: { metric: string; period: string; sources: RDStatementFact[] }[];
+    evidence: { source_title: string; article: string | null; quote: string; start: number; end: number }[];
+  };
+}
+export interface RDStatementBoard {
+  projects: { id: string; name: string; code: string }[];
+  can_generate: boolean; can_sign: boolean; artifact: RDStatement | null;
+}
+
 export interface RecognitionSource {
   year: number;
   batch: number | null;
@@ -1999,6 +2018,32 @@ class ApiClient {
     return this.request(`/applications/${encodeURIComponent(applicationId)}/artifacts/${encodeURIComponent(artifactId)}/edit`, {
       method: 'POST', body: JSON.stringify({ executive_summary: executiveSummary }),
     });
+  }
+
+  async getRDStatement(applicationId: string): Promise<RDStatementBoard | null> {
+    try {
+      return await this.request<RDStatementBoard>(`/applications/${applicationId}/rd-statement`);
+    } catch (error) {
+      if (error instanceof Error && ["研发工作稿尚未开放", "Not Found"].includes(error.message)) return null;
+      throw error;
+    }
+  }
+
+  async generateRDStatement(applicationId: string, projectId: string) {
+    return this.request<RDStatement>(`/applications/${applicationId}/rd-statement`, {
+      method: "POST", body: JSON.stringify({ project_id: projectId }),
+    });
+  }
+
+  async signRDStatement(applicationId: string, artifactId: string) {
+    return this.request<RDStatement>(`/applications/${applicationId}/rd-statement/${artifactId}/sign`, {
+      method: "POST", body: JSON.stringify({ confirmed: true }),
+    });
+  }
+
+  async downloadRDStatement(applicationId: string, artifactId: string, deliverable: boolean) {
+    const kind = deliverable ? "deliverable" : "draft";
+    return this.requestBlob(`/applications/${applicationId}/rd-statement/${artifactId}/download?kind=${kind}`);
   }
 
   async downloadApplicationArtifact(applicationId: string, artifactId: string, format: 'docx' | 'pdf' | 'xlsx' | 'json'): Promise<Blob> {
