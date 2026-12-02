@@ -36,6 +36,7 @@ COPY app ./app
 COPY scripts ./scripts
 COPY evals ./evals
 COPY config/qualifications ./config/qualifications
+COPY config/rd_ledger ./config/rd_ledger
 # pip's own vendored dependency tree is independent of application constraints.
 # Serving containers do not install packages; remove both copies and bundled
 # bootstrap wheels after the virtual environment has been assembled.

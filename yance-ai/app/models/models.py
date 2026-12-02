@@ -1,6 +1,7 @@
 import enum
 import uuid
 from datetime import UTC, date, datetime
+from decimal import Decimal
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -395,6 +396,58 @@ class IPProductLink(Base, TimestampMixin, TenantOwnedMixin):
         UUID(as_uuid=True), ForeignKey("ip_assets.id", ondelete="CASCADE"), index=True,
     )
     product_name: Mapped[str] = mapped_column(String(240))
+
+
+class RDProject(Base, TimestampMixin, TenantOwnedMixin):
+    __tablename__ = "rd_projects"
+    __table_args__ = (UniqueConstraint("company_id", "code", name="uq_rd_project_code"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    code: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(200))
+    started_on: Mapped[date] = mapped_column(Date)
+    ended_on: Mapped[date | None] = mapped_column(Date)
+    budget: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    status: Mapped[str] = mapped_column(String(20))
+    description: Mapped[str | None] = mapped_column(String(1200))
+
+
+class RDExpenseEntry(Base, TimestampMixin, TenantOwnedMixin):
+    __tablename__ = "rd_expense_entries"
+    __table_args__ = (
+        UniqueConstraint("project_id", "month", "category", "voucher_ref", name="uq_rd_expense_voucher_line"),
+        CheckConstraint("amount > 0", name="ck_rd_expense_amount"),
+        Index("ix_rd_expense_tenant_month", "tenant_id", "month"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("rd_projects.id", ondelete="CASCADE"), index=True)
+    month: Mapped[date] = mapped_column(Date)
+    category: Mapped[str] = mapped_column(String(30))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    voucher_ref: Mapped[str] = mapped_column(String(120))
+    source: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))
+    source_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    source_checksum: Mapped[str | None] = mapped_column(String(64))
+    confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RDStaffAllocation(Base, TimestampMixin, TenantOwnedMixin):
+    __tablename__ = "rd_staff_allocations"
+    __table_args__ = (
+        UniqueConstraint("project_id", "month", "staff_code", name="uq_rd_staff_allocation"),
+        CheckConstraint("percentage >= 0 AND percentage <= 100", name="ck_rd_staff_percentage"),
+        Index("ix_rd_staff_tenant_month", "tenant_id", "month"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("rd_projects.id", ondelete="CASCADE"), index=True)
+    month: Mapped[date] = mapped_column(Date)
+    staff_code: Mapped[str] = mapped_column(String(24))
+    percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2))
 
 
 class Policy(Base, TimestampMixin):

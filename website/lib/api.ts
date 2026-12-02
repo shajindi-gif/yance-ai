@@ -382,6 +382,45 @@ export type CheckupStatus = 'met' | 'gap' | 'missing_info' | 'needs_review' | 's
 
 export type QualificationReviewStatus = "draft" | "expert_reviewed";
 
+export interface RDProjectData {
+  code: string;
+  name: string;
+  started_on: string;
+  ended_on: string | null;
+  budget: string | null;
+  status: string;
+  description: string | null;
+}
+
+export interface RDExpenseData {
+  project_id: string;
+  month: string;
+  category: string;
+  amount: string;
+  voucher_ref: string;
+  source_document_id: string | null;
+}
+
+export interface RDStaffData {
+  project_id: string;
+  month: string;
+  staff_code: string;
+  percentage: string;
+}
+
+export interface RDLedgerData {
+  month: string;
+  can_edit: boolean;
+  can_review: boolean;
+  categories: Record<string, string>;
+  totals: {recorded: string; confirmed: string; pending: string};
+  review: Record<"high_tech" | "additional_deduction", {status: "pending"; version: string; reason: string; amount: null}>;
+  documents: {id: string; label: string}[];
+  projects: (RDProjectData & {id: string; updated_at: string})[];
+  expenses: (RDExpenseData & {id: string; updated_at: string; source: "manual" | "excel"; status: "draft" | "confirmed" | "source_unavailable" | "void"})[];
+  staff: (Omit<RDStaffData, "month"> & {id: string})[];
+}
+
 export interface IPAssetData {
   kind: string;
   number: string;
@@ -1569,6 +1608,33 @@ class ApiClient {
     return this.request<{task_id: string; status: string}>(`/companies/${encodeURIComponent(companyId)}/qualification-evidence-tasks`, {
       method: "POST", body: JSON.stringify({qualification_key: qualificationKey, criterion_key: criterionKey}),
     });
+  }
+
+  async getRDLedger(companyId: string, month: string): Promise<RDLedgerData | null> {
+    try {
+      return await this.request<RDLedgerData>(`/companies/${encodeURIComponent(companyId)}/rd-ledger${month ? `?month=${encodeURIComponent(month)}` : ""}`);
+    } catch (error) {
+      if (error instanceof Error && ["研发台账尚未开放", "Not Found"].includes(error.message)) return null;
+      throw error;
+    }
+  }
+
+  async writeRD(companyId: string, endpoint: string, data: object, method: "POST" | "PUT" = "POST") {
+    return this.request(`/companies/${encodeURIComponent(companyId)}/rd-ledger/${endpoint}`, {
+      method, body: JSON.stringify(data),
+    });
+  }
+
+  async importRDWorkbook(companyId: string, month: string, file: File, digest?: string): Promise<IPImportResult> {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("month", month);
+    if (digest) form.append("confirmed_sha256", digest);
+    return this.request<IPImportResult>(`/companies/${encodeURIComponent(companyId)}/rd-ledger/import`, {method: "POST", body: form});
+  }
+
+  async downloadRDWorkbook(companyId: string, target: "template" | "export", month: string) {
+    return this.requestBlob(`/companies/${encodeURIComponent(companyId)}/rd-ledger/${target}?month=${encodeURIComponent(month)}`);
   }
 
   async getIPRegister(companyId: string): Promise<IPRegisterData | null> {
