@@ -45,7 +45,7 @@ from app.schemas.schemas import (
 )
 from app.services.agents.harness import AgentHarness
 from app.services.analytics.events import record_event
-from app.services.applications.artifacts import render_artifact
+from app.services.applications.artifacts import RD_STATEMENT_KIND, render_artifact
 from app.services.applications.workspace import (
     artifact_source_state,
     create_artifact,
@@ -679,6 +679,7 @@ def get_application(
         .where(
             ApplicationArtifact.application_id == application.id,
             ApplicationArtifact.tenant_id == principal.tenant_id,
+            ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
         )
         .order_by(ApplicationArtifact.version.desc())
     ).all()
@@ -865,6 +866,7 @@ def update_application_status(
             .where(
                 ApplicationArtifact.application_id == application.id,
                 ApplicationArtifact.tenant_id == principal.tenant_id,
+                ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
             )
             .order_by(ApplicationArtifact.version.desc())
         )
@@ -882,6 +884,7 @@ def update_application_status(
             .where(
                 ApplicationArtifact.application_id == application.id,
                 ApplicationArtifact.tenant_id == principal.tenant_id,
+                ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
             )
             .order_by(ApplicationArtifact.version.desc())
         )
@@ -893,6 +896,7 @@ def update_application_status(
             .where(
                 ApplicationArtifact.application_id == application.id,
                 ApplicationArtifact.tenant_id == principal.tenant_id,
+                ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
             )
             .order_by(ApplicationArtifact.version.desc())
         )
@@ -1105,6 +1109,7 @@ def create_application_comment(
                 ApplicationArtifact.id == payload.artifact_id,
                 ApplicationArtifact.application_id == application.id,
                 ApplicationArtifact.tenant_id == principal.tenant_id,
+                ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
             )
         )
         if artifact is None:
@@ -1228,6 +1233,7 @@ def application_agent_action(
             .where(
                 ApplicationArtifact.application_id == application.id,
                 ApplicationArtifact.tenant_id == principal.tenant_id,
+                ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
             )
             .order_by(ApplicationArtifact.version.desc())
         )
@@ -1339,6 +1345,7 @@ def review_application_artifact(
             ApplicationArtifact.id == artifact_id,
             ApplicationArtifact.application_id == application.id,
             ApplicationArtifact.tenant_id == principal.tenant_id,
+            ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
         )
     )
     if not artifact:
@@ -1423,6 +1430,7 @@ def edit_application_artifact(
             ApplicationArtifact.id == artifact_id,
             ApplicationArtifact.application_id == application.id,
             ApplicationArtifact.tenant_id == principal.tenant_id,
+            ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
         )
     )
     if not source:
@@ -1486,6 +1494,7 @@ def download_application_artifact(
             ApplicationArtifact.id == artifact_id,
             ApplicationArtifact.application_id == application.id,
             ApplicationArtifact.tenant_id == principal.tenant_id,
+            ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
         )
     )
     if not artifact:
@@ -1614,6 +1623,7 @@ def decide_application_suggestion(
                 ApplicationArtifact.id == comment.artifact_id,
                 ApplicationArtifact.application_id == application.id,
                 ApplicationArtifact.tenant_id == principal.tenant_id,
+                ApplicationArtifact.artifact_type != RD_STATEMENT_KIND,
             )
         )
         latest = (

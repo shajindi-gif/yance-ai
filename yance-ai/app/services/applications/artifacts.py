@@ -8,6 +8,7 @@ from typing import Any, Literal
 from weasyprint import HTML
 
 ExportFormat = Literal["docx", "pdf", "xlsx", "json"]
+RD_STATEMENT_KIND = "rd_project_statement"
 
 
 def _xml_text(value: Any) -> str:
