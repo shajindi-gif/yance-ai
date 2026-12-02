@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
@@ -34,8 +34,11 @@ from app.models.models import (
     User,
     UserRole,
 )
+from app.services.consultant import evidence_answers as local_evidence
 from app.services.consultant.router import answer as consultant_answer
 from app.services.consultant.router import classify_intent
+from app.services.enterprise.audit import record_audit
+from app.services.enterprise.flags import effective_flags
 from app.services.llm.budget import LLMLimitExceeded, llm_budget_scope
 from app.services.llm.gateway import (
     InsufficientEvidence,
@@ -169,6 +172,7 @@ def home(
         "companies": [{"id": str(c.id), "name": c.name} for c in companies],
         "company": {"id": str(company.id), "name": company.name} if company else None,
         "ask_enabled": settings.workspace_ask_enabled,
+        "local_evidence_enabled": effective_flags(db, principal.tenant_id).get(local_evidence.FLAG, False),
         "can_ask": principal.role in {UserRole.owner, UserRole.admin, UserRole.member},
         "cards": {
             "eligible_count": len(eligible),
@@ -193,6 +197,7 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=2000)
     mode: Literal["fast", "deep"] = "fast"
     request_id: uuid.UUID = Field(default_factory=uuid.uuid4)
+    local_evidence: bool = False
 
 
 class Claim(BaseModel):
@@ -409,6 +414,7 @@ def still_authorized(db, principal):
 @router.get("/workspace/conversations/{conversation_id}")
 def read_conversation(
     conversation_id: uuid.UUID,
+    response: Response,
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
 ):
@@ -429,13 +435,25 @@ def read_conversation(
         )
         .order_by(ConversationMessage.created_at)
     ).all()
+    response.headers["Cache-Control"] = "no-store"
+    output = []
+    for message in messages:
+        body = {"role": message.role, "content": message.content, "citations": message.citations_json}
+        if message.role == "assistant" and message.citations_json and message.citations_json[0].get("marker") == local_evidence.MARKER:
+            if principal.role not in local_evidence.ROLES or not effective_flags(db, principal.tenant_id).get(
+                local_evidence.FLAG, False
+            ):
+                body.update(content=local_evidence.UNAVAILABLE, citations=[])
+            else:
+                company = company_for(db, principal, conversation.company_id)
+                citations = local_evidence.resolve(db, company, message.citations_json, conversation.id)
+                body.update(content=local_evidence.SAVED if citations else local_evidence.UNAVAILABLE, citations=citations)
+        output.append(body)
     return {
         "id": str(conversation.id),
         "company_id": str(conversation.company_id),
         "status": session_status(conversation),
-        "messages": [
-            {"role": m.role, "content": m.content, "citations": m.citations_json} for m in messages
-        ],
+        "messages": output,
     }
 
 
@@ -451,6 +469,8 @@ async def ask(
     if len(question) < 2:
         raise HTTPException(422, "请输入至少两个字的问题")
     company = company_for(db, principal, payload.company_id)
+    if payload.local_evidence and not effective_flags(db, principal.tenant_id).get(local_evidence.FLAG, False):
+        raise HTTPException(403, "本地证据问答尚未开放")
     # Serialize request admission. Replays never call a provider again.
     db.scalar(select(User).where(User.id == principal.user.id).with_for_update())
     existing = db.get(Conversation, payload.request_id)
@@ -489,6 +509,66 @@ async def ask(
             content=question,
         )
     )
+    if payload.local_evidence:
+        # Local excerpts never enter the external model branch or persistent message text.
+        limit = 8 if payload.mode == "deep" else 4
+        if local_evidence.is_qualification(question):
+            answer, pins = local_evidence.qualification_answer(db, company, question, limit=limit)
+            answer_kind = "qualification_check"
+        else:
+            pins = local_evidence.material_pins(db, company, question, limit=limit // 2)
+            for source in sources_for(db, principal, company, question, limit):
+                if len(pins) >= limit:
+                    break
+                if not local_evidence.related(question, source["policy_quote"]):
+                    continue
+                pin = local_evidence.policy_pin(db, company, source)
+                if pin and pin not in pins:
+                    pins.append(pin)
+            answer = "找到可核对的原文摘录，请查看下方来源。" if pins else local_evidence.INSUFFICIENT
+            answer_kind = "local_evidence"
+        if not still_authorized(db, principal):
+            raise HTTPException(403, "权限已变化，请重新登录")
+        citations = local_evidence.resolve(db, company, pins, conversation.id)
+        if pins and len(citations) != len(pins):
+            pins, citations = [], []
+            answer = "没有找到依据。来源已变化或完整性校验失败，请重新提问。"
+        conversation.status = "completed"
+        db.add(ConversationMessage(
+            tenant_id=principal.tenant_id, conversation_id=conversation.id, role="assistant",
+            content=local_evidence.SAVED if citations else answer, citations_json=pins,
+        ))
+        record_audit(
+            db, tenant_id=principal.tenant_id, actor_user_id=principal.user.id,
+            action="workspace.local_evidence_answer", resource_type="conversation", resource_id=str(conversation.id),
+            details={"sources": pins, "answer_kind": answer_kind, "model_calls": 0},
+        )
+        db.commit()
+        conversation_id = str(conversation.id)
+        db.close()
+
+        async def verified_stream():
+            with SessionLocal() as read_db:
+                if not still_authorized(read_db, principal) or not effective_flags(read_db, principal.tenant_id).get(
+                    local_evidence.FLAG, False
+                ):
+                    yield event("error", {
+                        "code": "access_changed", "message": "证据访问权限已变化，请重新登录核对。",
+                        "conversation_id": conversation_id,
+                    })
+                    return
+                current_company = company_for(read_db, principal, company.id)
+                current = local_evidence.resolve(read_db, current_company, pins, conversation_id)
+            message = answer if len(current) == len(pins) else local_evidence.UNAVAILABLE
+            yield event("retrieval", {"sources": current})
+            yield event("token", {"text": message})
+            yield event("citations", {"citations": current})
+            yield event("done", {"conversation_id": conversation_id, "status": "completed", "answer_kind": answer_kind})
+
+        return StreamingResponse(verified_stream(), media_type="text/event-stream", headers={
+            "Cache-Control": "no-store", "X-Accel-Buffering": "no",
+        })
+
     # Read bounded evidence before yielding; no session/row lock held across model I/O.
     sources = sources_for(db, principal, company, question, 8 if payload.mode == "deep" else 4)
     intent = classify_intent(question)

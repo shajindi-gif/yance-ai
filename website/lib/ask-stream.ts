@@ -1,9 +1,9 @@
-export interface Citation {
-  index: number; policy_id: string; version_id: string; title: string;
+export type Citation = {
+  index: number; title: string; conversation_id?: string; char_end?: number; source_sha256?: string;
   source_url?: string | null; policy_quote: string; char_start: number;
   evidence_grade?: 'verified' | 'reading';
   review_state?: 'published' | 'unreviewed' | 'dates_unverified';
-}
+} & ({source_type: 'document'; document_id: string} | {source_type?: 'policy'; policy_id: string; version_id: string});
 export type AskEvent =
   | { event: 'retrieval'; data: { sources: Citation[] } }
   | { event: 'token'; data: { text: string } }

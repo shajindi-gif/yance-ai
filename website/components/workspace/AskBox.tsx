@@ -41,13 +41,13 @@ export default function AskBox({home, selectCompany, refresh, conversationId}: {
   async function send(event: FormEvent) {
     event.preventDefault();
     if (inFlight.current || !home.company || !question.trim()) return;
-    inFlight.current = true; setPending(true); setError(''); setText(''); setCitations([]); setStatus('正在检索可引用的政策版本…');
+    inFlight.current = true; setPending(true); setError(''); setText(''); setCitations([]); setStatus('正在查找可引用的原文…');
     abort.current = new AbortController();
     const timeout = setTimeout(() => abort.current?.abort(), 120000);
     requestId.current ||= crypto.randomUUID();
     try {
       let failed = false;
-      await api.askWorkspace({company_id: home.company.id, question: question.trim(), mode, request_id: requestId.current}, event => {
+      await api.askWorkspace({company_id: home.company.id, question: question.trim(), mode, request_id: requestId.current, local_evidence: home.local_evidence_enabled === true}, event => {
         if (event.event === 'retrieval') setStatus(`已读取 ${event.data.sources.length} 个来源片段，正在核对依据…`);
         if (event.event === 'token') setText(previous => previous + event.data.text);
         if (event.event === 'citations') setCitations(event.data.citations);
@@ -72,7 +72,7 @@ export default function AskBox({home, selectCompany, refresh, conversationId}: {
     <div className={styles.askHead}>
       <div>
         <h2 id="ask-title">问一句，看原文</h2>
-        <p>只依据已收录政策片段作答；无证据会拒答，不会编造资格或金额。</p>
+        <p>{home.local_evidence_enabled ? '在本地核对当前企业的已解析材料和政策原文。' : '依据已收录政策片段作答。'}</p>
       </div>
       {home.company ? <span className={styles.askBadge}>{home.company.name}</span> : null}
     </div>

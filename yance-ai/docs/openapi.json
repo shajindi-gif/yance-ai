@@ -1441,6 +1441,11 @@
             "title": "Company Id",
             "type": "string"
           },
+          "local_evidence": {
+            "default": false,
+            "title": "Local Evidence",
+            "type": "boolean"
+          },
           "mode": {
             "default": "fast",
             "enum": [

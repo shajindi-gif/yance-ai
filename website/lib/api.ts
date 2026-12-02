@@ -9,7 +9,7 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 export interface WorkspaceHome {
   tenant: {id: string; name: string}; user_id: string;
   companies: {id: string; name: string}[]; company: {id: string; name: string} | null;
-  ask_enabled: boolean; can_ask: boolean;
+  ask_enabled: boolean; can_ask: boolean; local_evidence_enabled?: boolean;
   cards: {eligible_count: number; highest_amount_wan: number | null; deadline_count: number; nearest_deadline: string | null; missing_evidence_count: number};
   projects: {id: string; title: string; status: string}[];
   conversations: {id: string; title: string; status: string}[];
@@ -1620,7 +1620,7 @@ class ApiClient {
     return this.request(`/workspace/conversations/${encodeURIComponent(id)}`);
   }
 
-  async askWorkspace(payload: {company_id: string; question: string; mode: 'fast' | 'deep'; request_id: string}, receive: (event: AskEvent) => void, signal: AbortSignal): Promise<void> {
+  async askWorkspace(payload: {company_id: string; question: string; mode: 'fast' | 'deep'; request_id: string; local_evidence?: boolean}, receive: (event: AskEvent) => void, signal: AbortSignal): Promise<void> {
     const response = await fetch(`${API_BASE}/ask`, {method: 'POST', signal,
       headers: {'Content-Type': 'application/json', ...(this.token ? {Authorization: `Bearer ${this.token}`} : {})}, body: JSON.stringify(payload)});
     if (response.status === 401) this.clearToken();
