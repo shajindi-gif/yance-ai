@@ -9,6 +9,7 @@ import { InlineAlert } from "@/components/ui/InlineAlert";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import AppShell from "@/components/workspace/AppShell";
+import IPRegister from "@/components/workspace/IPRegister";
 import AnnualRoadmap from "@/components/workspace/AnnualRoadmap";
 import QualificationCheckup from "@/components/workspace/QualificationCheckup";
 import flow from "@/components/workspace/CoreWorkflow.module.css";
@@ -510,6 +511,8 @@ export default function CompanyProfilePage() {
 
       <QualificationCheckup companyId={companyId} refreshKey={checkupKey} onReadiness={setReadiness} />
       <AnnualRoadmap companyId={companyId} refreshKey={checkupKey} />
+      <IPRegister key={companyId} companyId={companyId} refreshKey={checkupKey}
+        onChanged={() => setCheckupKey(value => value + 1)} />
 
       <section className={content.section}>
         <div className={content.sectionHeading}>

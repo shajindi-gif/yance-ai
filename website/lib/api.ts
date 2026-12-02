@@ -382,6 +382,41 @@ export type CheckupStatus = 'met' | 'gap' | 'missing_info' | 'needs_review' | 's
 
 export type QualificationReviewStatus = "draft" | "expert_reviewed";
 
+export interface IPAssetData {
+  kind: string;
+  number: string;
+  title: string;
+  status: string;
+  acquisition: string | null;
+  filed_on: string | null;
+  granted_on: string | null;
+  expires_on: string | null;
+  next_fee_due_on: string | null;
+  source_document_id: string | null;
+  products: string[];
+}
+
+export interface IPAsset extends IPAssetData {
+  id: string;
+  updated_at: string;
+  effective_status: string;
+  source_status: "available" | "unavailable" | "not_provided";
+}
+
+export interface IPRegisterData {
+  can_edit: boolean;
+  products: string[];
+  documents: {id: string; label: string; candidate_titles?: string[]}[];
+  items: IPAsset[];
+}
+
+export interface IPImportResult {
+  sha256: string;
+  can_commit: boolean;
+  inserted: number;
+  rows: {row: number; status: "ready" | "error" | "unchanged"; message: string | null}[];
+}
+
 export type EvidenceLinkStatus = "missing" | "suggested" | "confirmed" | "rejected" | "revoked" | "expired" | "invalid";
 type EvidenceLocator = {page?: number; character_start?: number; character_end?: number};
 export interface QualificationEvidenceOption {
@@ -413,6 +448,7 @@ export interface QualificationCriterion {
   name: string;
   status: CheckupStatus;
   evidence_status?: EvidenceLinkStatus;
+  ip_register?: {total: number; items: (Pick<IPAssetData, "title" | "kind" | "acquisition" | "products" | "source_document_id"> & {id: string})[]};
   review_status?: QualificationReviewStatus;
   reason: string;
   source: { anchor: string; quote: string; char_start: number; char_end: number } | null;
@@ -1533,6 +1569,34 @@ class ApiClient {
     return this.request<{task_id: string; status: string}>(`/companies/${encodeURIComponent(companyId)}/qualification-evidence-tasks`, {
       method: "POST", body: JSON.stringify({qualification_key: qualificationKey, criterion_key: criterionKey}),
     });
+  }
+
+  async getIPRegister(companyId: string): Promise<IPRegisterData | null> {
+    try {
+      return await this.request<IPRegisterData>(`/companies/${encodeURIComponent(companyId)}/ip-assets`);
+    } catch (error) {
+      if (error instanceof Error && ["知识产权台账尚未开放", "Not Found"].includes(error.message)) return null;
+      throw error;
+    }
+  }
+
+  async saveIPAsset(companyId: string, values: IPAssetData, edit?: {id: string; updated_at: string}) {
+    const path = `/companies/${encodeURIComponent(companyId)}/ip-assets`;
+    return this.request<{id: string}>(edit ? `${path}/${encodeURIComponent(edit.id)}` : path, {
+      method: edit ? "PUT" : "POST",
+      body: JSON.stringify(edit ? {...values, expected_updated_at: edit.updated_at} : values),
+    });
+  }
+
+  async importIPWorkbook(companyId: string, file: File, digest?: string): Promise<IPImportResult> {
+    const form = new FormData();
+    form.append("file", file);
+    if (digest) form.append("confirmed_sha256", digest);
+    return this.request<IPImportResult>(`/companies/${encodeURIComponent(companyId)}/ip-assets/import`, {method: "POST", body: form});
+  }
+
+  async downloadIPWorkbook(companyId: string, version: "template" | "export") {
+    return this.requestBlob(`/companies/${encodeURIComponent(companyId)}/ip-assets/${version}`);
   }
 
   async getQualificationEvidence(companyId: string, qualification: string, criterion: string) {

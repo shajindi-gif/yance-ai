@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import flow from "@/components/workspace/CoreWorkflow.module.css";
 import content from "@/components/workspace/WorkspaceContent.module.css";
+import { IP_ACQUISITION, IP_KIND } from "./IPRegister";
 import QualificationEvidence, { EVIDENCE_STATUS } from "./QualificationEvidence";
 import api, { type CheckupStatus, type EvidenceLinkStatus, type QualificationCheckup as Checkup } from "@/lib/api";
 
@@ -130,6 +131,16 @@ export default function QualificationCheckup({ companyId, refreshKey, onReadines
                     <div>
                       <strong>{criterion.name}</strong>
                       <p>{criterion.reason}</p>
+                      {criterion.ip_register && <details>
+                        <summary>知识产权台账 · {criterion.ip_register.total} 条有效记录</summary>
+                        {criterion.ip_register.items.map(item => <div key={item.id}>
+                          <p>{item.title} · {IP_KIND[item.kind]} · {item.acquisition ? IP_ACQUISITION[item.acquisition] : "取得方式待补充"}</p>
+                          <p>关联产品 {item.products.length ? item.products.join("、") : "待补充"}</p>
+                          {item.source_document_id && <a className={flow.link}
+                            href={`/documents?document=${encodeURIComponent(item.source_document_id)}`}>查看证书文件</a>}
+                        </div>)}
+                        {criterion.ip_register.total > criterion.ip_register.items.length && <p>更多记录见知识产权台账。</p>}
+                      </details>}
                       {criterion.source && (
                         <details>
                           <summary className={content.meta}>查看政策原文</summary>

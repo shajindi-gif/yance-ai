@@ -357,6 +357,46 @@ class QualificationEvidenceLink(Base, TimestampMixin, TenantOwnedMixin):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class IPAsset(Base, TimestampMixin, TenantOwnedMixin):
+    __tablename__ = "ip_assets"
+    __table_args__ = (
+        UniqueConstraint("company_id", "kind", "number_key", name="uq_ip_assets_number"),
+        Index("ix_ip_assets_fee_date", "next_fee_due_on"),
+        Index("ix_ip_assets_expiry_date", "expires_on"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), index=True,
+    )
+    kind: Mapped[str] = mapped_column(String(30))
+    number: Mapped[str] = mapped_column(String(100))
+    number_key: Mapped[str] = mapped_column(String(100))
+    title: Mapped[str] = mapped_column(String(240))
+    status: Mapped[str] = mapped_column(String(20))
+    acquisition: Mapped[str | None] = mapped_column(String(20))
+    filed_on: Mapped[date | None] = mapped_column(Date)
+    granted_on: Mapped[date | None] = mapped_column(Date)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    next_fee_due_on: Mapped[date | None] = mapped_column(Date)
+    source_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    source_checksum: Mapped[str | None] = mapped_column(String(64))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"),
+    )
+
+
+class IPProductLink(Base, TimestampMixin, TenantOwnedMixin):
+    __tablename__ = "ip_product_links"
+    __table_args__ = (UniqueConstraint("asset_id", "product_name", name="uq_ip_product_link"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ip_assets.id", ondelete="CASCADE"), index=True,
+    )
+    product_name: Mapped[str] = mapped_column(String(240))
+
+
 class Policy(Base, TimestampMixin):
     """Global Policy Knowledge Base — platform-level, shared by all tenants."""
 

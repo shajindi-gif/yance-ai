@@ -24,6 +24,7 @@ from app.services.company_profiles import (
     publish_company_profile,
 )
 from app.services.enterprise.flags import effective_flags
+from app.services.ip_register import register as ip_register
 from app.services.qualifications import evidence
 from app.services.qualifications.catalog import EXTENDED_FLAG
 from app.services.qualifications.checkup import run_checkup
@@ -126,6 +127,8 @@ def get_qualification_checkup(
     db.commit()
     expanded = flags.get(EXTENDED_FLAG, False)
     result = run_checkup(db, tenant_id=principal.tenant_id, profile=profile.draft_json or {}, expanded=expanded)
+    if flags.get(ip_register.FLAG, False):
+        ip_register.apply_readiness(db, company, result)
     if expanded:
         result["can_create_evidence_tasks"] = principal.role in {UserRole.owner, UserRole.admin, UserRole.member}
         result["readiness_enabled"] = True
@@ -198,6 +201,8 @@ def create_qualification_task(
         raise HTTPException(404, "企业不存在")
     profile = get_or_create_company_profile(db, company)
     result = run_checkup(db, tenant_id=principal.tenant_id, profile=profile.draft_json or {}, expanded=True)
+    if flags.get(ip_register.FLAG, False):
+        ip_register.apply_readiness(db, company, result)
     qualification = next((item for item in result["qualifications"] if item["key"] == payload.qualification_key), None)
     criterion = next((item for item in qualification["criteria"] if item["key"] == payload.criterion_key), None) if qualification else None
     if not criterion:
