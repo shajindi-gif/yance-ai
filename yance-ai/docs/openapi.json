@@ -1754,6 +1754,86 @@
         "title": "BankReceiptUpload",
         "type": "object"
       },
+      "BenchmarkOut": {
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "district",
+          "count",
+          "sources"
+        ],
+        "title": "BenchmarkOut",
+        "type": "object"
+      },
+      "BoardOut": {
+        "properties": {
+          "benchmark": {
+            "$ref": "#/components/schemas/BenchmarkOut"
+          },
+          "can_confirm": {
+            "title": "Can Confirm",
+            "type": "boolean"
+          },
+          "has_previous_review": {
+            "title": "Has Previous Review",
+            "type": "boolean"
+          },
+          "in_region": {
+            "title": "In Region",
+            "type": "boolean"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/MatchOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "in_region",
+          "can_confirm",
+          "has_previous_review",
+          "matches",
+          "benchmark"
+        ],
+        "title": "BoardOut",
+        "type": "object"
+      },
       "Body_admin_issue_invoice_api_v1_admin_invoices__invoice_id__issue_post": {
         "properties": {
           "file": {
@@ -2713,6 +2793,21 @@
           "published_at"
         ],
         "title": "CompanyProfileVersionOut",
+        "type": "object"
+      },
+      "ConfirmationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "verified_same_company": {
+            "const": true,
+            "title": "Verified Same Company",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verified_same_company"
+        ],
+        "title": "ConfirmationInput",
         "type": "object"
       },
       "ConsultantAsk": {
@@ -4295,6 +4390,147 @@
           "reason"
         ],
         "title": "InvoiceRejectRequest",
+        "type": "object"
+      },
+      "MatchOut": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "customer_confirmed": {
+            "title": "Customer Confirmed",
+            "type": "boolean"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "identity": {
+            "enum": [
+              "credit_code",
+              "name_only"
+            ],
+            "title": "Identity",
+            "type": "string"
+          },
+          "institution": {
+            "title": "Institution",
+            "type": "string"
+          },
+          "list_sha256": {
+            "title": "List Sha256",
+            "type": "string"
+          },
+          "list_url": {
+            "title": "List Url",
+            "type": "string"
+          },
+          "locator": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Locator",
+            "type": "object"
+          },
+          "notice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Number"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "proposed",
+              "formal"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "published_on": {
+            "format": "date",
+            "title": "Published On",
+            "type": "string"
+          },
+          "recognized_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recognized On"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "batch",
+          "notice_number",
+          "revision",
+          "published_on",
+          "observed_at",
+          "institution",
+          "source_url",
+          "entry_id",
+          "company_name",
+          "phase",
+          "district",
+          "list_url",
+          "locator",
+          "list_sha256",
+          "recognized_on",
+          "identity",
+          "customer_confirmed"
+        ],
+        "title": "MatchOut",
         "type": "object"
       },
       "MatchRequest": {
@@ -6791,6 +7027,70 @@
           "code"
         ],
         "title": "SmsVerify",
+        "type": "object"
+      },
+      "SourceOut": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch"
+          },
+          "institution": {
+            "title": "Institution",
+            "type": "string"
+          },
+          "notice_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Number"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "published_on": {
+            "format": "date",
+            "title": "Published On",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "batch",
+          "notice_number",
+          "revision",
+          "published_on",
+          "observed_at",
+          "institution",
+          "source_url"
+        ],
+        "title": "SourceOut",
         "type": "object"
       },
       "StaffData": {
@@ -14273,6 +14573,154 @@
         "summary": "Download Template",
         "tags": [
           "rd-ledger"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/recognition-announcements": {
+      "get": {
+        "operationId": "read_board_api_v1_companies__company_id__recognition_announcements_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Board",
+        "tags": [
+          "recognition"
+        ]
+      }
+    },
+    "/api/v1/companies/{company_id}/recognition-announcements/{entry_id}/confirm": {
+      "post": {
+        "operationId": "confirm_api_v1_companies__company_id__recognition_announcements__entry_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Confirm",
+        "tags": [
+          "recognition"
         ]
       }
     },

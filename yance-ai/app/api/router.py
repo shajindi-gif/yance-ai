@@ -21,6 +21,7 @@ from app.api.routes import (
     policy_engine,
     qualification_evidence,
     rd_ledger,
+    recognition,
     reports,
     sms_auth,
     tasks,
@@ -58,6 +59,7 @@ api_router.include_router(tasks.router)
 api_router.include_router(policy_engine.router)
 api_router.include_router(funding_os.router)
 api_router.include_router(funding_pipeline.router)
+api_router.include_router(recognition.router)
 
 
 api_router.include_router(workspace.router)

@@ -585,6 +585,38 @@ export interface PolicyChange {
   diff: { added: string[]; removed: string[]; fields: PolicyChangeField[]; truncated: boolean } | null;
 }
 
+export interface RecognitionSource {
+  year: number;
+  batch: number | null;
+  notice_number: string | null;
+  revision: number;
+  published_on: string;
+  observed_at: string;
+  institution: string;
+  source_url: string;
+}
+
+export interface RecognitionMatch extends RecognitionSource {
+  entry_id: string;
+  company_name: string;
+  phase: "proposed" | "formal";
+  district: string | null;
+  list_url: string;
+  locator: { page?: number; table: number; row: number };
+  list_sha256: string;
+  recognized_on: string | null;
+  identity: "credit_code" | "name_only";
+  customer_confirmed: boolean;
+}
+
+export interface RecognitionBoard {
+  in_region: boolean;
+  can_confirm: boolean;
+  has_previous_review: boolean;
+  matches: RecognitionMatch[];
+  benchmark: { year: number; district: string | null; count: number | null; sources: RecognitionSource[] };
+}
+
 export interface QualificationCheckup {
   company_id: string;
   disclaimer: string;
@@ -1645,6 +1677,22 @@ class ApiClient {
     return this.request<{task_id: string; status: string}>(`/companies/${encodeURIComponent(companyId)}/qualification-evidence-tasks`, {
       method: "POST", body: JSON.stringify({qualification_key: qualificationKey, criterion_key: criterionKey}),
     });
+  }
+
+  async getRecognitionBoard(companyId: string): Promise<RecognitionBoard | null> {
+    try {
+      return await this.request<RecognitionBoard>(`/companies/${encodeURIComponent(companyId)}/recognition-announcements`);
+    } catch (error) {
+      if (error instanceof Error && ["认定公示尚未开放", "Not Found"].includes(error.message)) return null;
+      throw error;
+    }
+  }
+
+  async confirmRecognition(companyId: string, entryId: string): Promise<RecognitionBoard> {
+    return this.request<RecognitionBoard>(
+      `/companies/${encodeURIComponent(companyId)}/recognition-announcements/${encodeURIComponent(entryId)}/confirm`,
+      { method: "POST", body: JSON.stringify({ verified_same_company: true }) },
+    );
   }
 
   async getFundingPipeline(companyId: string, compact: boolean): Promise<FundingPipelineData | null> {

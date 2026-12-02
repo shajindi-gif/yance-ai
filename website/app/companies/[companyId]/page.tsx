@@ -9,6 +9,7 @@ import { InlineAlert } from "@/components/ui/InlineAlert";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import AppShell from "@/components/workspace/AppShell";
+import RecognitionAnnouncements from "@/components/workspace/RecognitionAnnouncements";
 import FundingPipeline from "@/components/workspace/FundingPipeline";
 import RDLedger from "@/components/workspace/RDLedger";
 import IPRegister from "@/components/workspace/IPRegister";
@@ -411,7 +412,7 @@ export default function CompanyProfilePage() {
                 </div>
               ))}
               <div className={flow.field}>
-                <label htmlFor="profile-high-tech-certified">高企证书发证日期</label>
+                <label htmlFor="profile-high-tech-certified">高企认定日期</label>
                 <input id="profile-high-tech-certified" type="date" value={draft.high_tech_certified_at || ""} onChange={(event) => setValue("high_tech_certified_at", event.target.value || null)} />
               </div>
               <div className={flow.field}>
@@ -512,6 +513,14 @@ export default function CompanyProfilePage() {
       </section>
 
       <QualificationCheckup companyId={companyId} refreshKey={checkupKey} onReadiness={setReadiness} />
+      <RecognitionAnnouncements key={companyId} companyId={companyId} refreshKey={checkupKey}
+        currentDate={draft.high_tech_certified_at ?? null}
+        onUseDate={(date) => {
+          setDraft(current => current.high_tech_certified_at ? current : { ...current, high_tech_certified_at: date });
+          setStep("certs");
+          setMessage("已将原文日期填入画像草稿，请核对后保存。");
+          requestAnimationFrame(() => document.getElementById("profile-high-tech-certified")?.focus());
+        }} />
       <AnnualRoadmap companyId={companyId} refreshKey={checkupKey} />
       <IPRegister key={companyId} companyId={companyId} refreshKey={checkupKey}
         onChanged={() => setCheckupKey(value => value + 1)} />

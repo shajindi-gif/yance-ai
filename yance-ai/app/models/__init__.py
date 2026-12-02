@@ -38,3 +38,10 @@ from app.models.policy_collection import (  # noqa: F401
     PolicyRawEvidence,
     PolicySourceState,
 )
+
+# Public registration evidence and its separately scoped company reviews.
+from app.models.recognition import (  # noqa: F401
+    RecognitionAnnouncement,
+    RecognitionConfirmation,
+    RecognitionEntry,
+)
