@@ -382,6 +382,43 @@ export type CheckupStatus = 'met' | 'gap' | 'missing_info' | 'needs_review' | 's
 
 export type QualificationReviewStatus = "draft" | "expert_reviewed";
 
+export type FundingStage = "discovered" | "preparing" | "submitted" | "approved" | "rejected" | "received";
+export interface FundingPipelineItem {
+  id: string;
+  updated_at: string;
+  stage: FundingStage;
+  stage_dates: Partial<Record<FundingStage, string>>;
+  opportunity_id: string | null;
+  application_id: string | null;
+  policy_version_id: string;
+  source: {
+    title: string; url: string | null; version: number; anchor: string | null;
+    effective_on?: string | null; expires_on?: string | null;
+  };
+  origin: "qualification" | "opportunity";
+  deadline: string | null;
+  approved_amount: string | null;
+  received_amount: string | null;
+  amount_text: string | null;
+  amount_max: string | null;
+  amount_min: string | null;
+  approved_document_id: string | null;
+  received_document_id: string | null;
+  proof_unavailable: boolean;
+  allowed_stages: FundingStage[];
+}
+export interface FundingPipelineData {
+  company_id: string;
+  totals: {approved: string | null; received: string | null};
+  stages: Record<FundingStage, {count: number; confirmed_amount: string | null}>;
+  items?: FundingPipelineItem[];
+  can_edit?: boolean;
+  rules_configured?: boolean;
+  opportunities?: {id: string; title: string}[];
+  applications?: {id: string; title: string; policy_version_id: string}[];
+  documents?: {id: string; title: string}[];
+}
+
 export interface RDProjectData {
   code: string;
   name: string;
@@ -1607,6 +1644,27 @@ class ApiClient {
   async createQualificationEvidenceTask(companyId: string, qualificationKey: string, criterionKey: string) {
     return this.request<{task_id: string; status: string}>(`/companies/${encodeURIComponent(companyId)}/qualification-evidence-tasks`, {
       method: "POST", body: JSON.stringify({qualification_key: qualificationKey, criterion_key: criterionKey}),
+    });
+  }
+
+  async getFundingPipeline(companyId: string, compact: boolean): Promise<FundingPipelineData | null> {
+    try {
+      return await this.request<FundingPipelineData>(`/companies/${encodeURIComponent(companyId)}/funding-pipeline${compact ? "?compact=true" : ""}`);
+    } catch (error) {
+      if (error instanceof Error && ["资金管线尚未开放", "Not Found"].includes(error.message)) return null;
+      throw error;
+    }
+  }
+
+  async discoverFundingBenefits(companyId: string) {
+    return this.request<{created: number; configured: boolean; blocked: Record<string, number>}>(
+      `/companies/${encodeURIComponent(companyId)}/funding-pipeline/discover`, {method: "POST"},
+    );
+  }
+
+  async writeFundingPipeline(companyId: string, action: string, data: object, method: "POST" | "PUT" = "POST") {
+    return this.request(`/companies/${encodeURIComponent(companyId)}/funding-pipeline/${action}`, {
+      method, body: JSON.stringify(data),
     });
   }
 

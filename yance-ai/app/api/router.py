@@ -14,6 +14,7 @@ from app.api.routes import (
     documents,
     enterprise,
     funding_os,
+    funding_pipeline,
     ip_register,
     payments,
     policies,
@@ -56,6 +57,7 @@ api_router.include_router(demo_match.router)
 api_router.include_router(tasks.router)
 api_router.include_router(policy_engine.router)
 api_router.include_router(funding_os.router)
+api_router.include_router(funding_pipeline.router)
 
 
 api_router.include_router(workspace.router)

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useCallback, useEffect, useState} from 'react';
 import AppShell from '@/components/workspace/AppShell';
+import FundingPipeline from '@/components/workspace/FundingPipeline';
 import AskBox from '@/components/workspace/AskBox';
 import {PageHeader} from '@/components/ui/PageHeader';
 import {LoadingState} from '@/components/ui/LoadingState';
@@ -62,5 +63,6 @@ export default function DashboardPage() {
       </div>
       <p><Link href={home.next_action.href}>{home.next_action.title} →</Link></p>
     </>}
+    {home?.company && <FundingPipeline key={home.company.id} companyId={home.company.id} compact />}
   </AppShell>;
 }

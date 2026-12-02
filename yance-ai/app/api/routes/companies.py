@@ -24,6 +24,7 @@ from app.services.company_profiles import (
     publish_company_profile,
 )
 from app.services.enterprise.flags import effective_flags
+from app.services.funding.pipeline import on_profile_published
 from app.services.ip_register import register as ip_register
 from app.services.qualifications import evidence
 from app.services.qualifications.catalog import EXTENDED_FLAG
@@ -266,6 +267,7 @@ def publish_profile(
     company = _tenant_company(db, company_id, principal.tenant_id)
     profile = get_or_create_company_profile(db, company)
     version = publish_company_profile(db, profile, created_by=principal.user.id)
+    on_profile_published(db, company, version, principal.user.id)
     if version.completeness_score == 100:
         record_event(
             db,

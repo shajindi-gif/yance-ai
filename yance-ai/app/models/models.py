@@ -783,6 +783,39 @@ class Application(Base, TimestampMixin, TenantOwnedMixin):
     review_status: Mapped[str] = mapped_column(String(40), default="not_requested")
 
 
+class FundingPipelineItem(Base, TimestampMixin, TenantOwnedMixin):
+    __tablename__ = "funding_pipeline_items"
+    __table_args__ = (
+        UniqueConstraint("company_id", "policy_version_id", name="uq_funding_pipeline_version"),
+        UniqueConstraint("application_id", name="uq_funding_pipeline_application"),
+        CheckConstraint("(approved_amount IS NULL OR approved_amount >= 0) AND "
+                        "(received_amount IS NULL OR (approved_amount IS NOT NULL AND received_amount >= 0 "
+                        "AND received_amount <= approved_amount))", name="ck_funding_pipeline_amounts"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), index=True)
+    policy_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("policies.id", ondelete="RESTRICT"))
+    policy_version_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("policy_versions.id", ondelete="RESTRICT"))
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("opportunities.id", ondelete="SET NULL"))
+    application_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("applications.id", ondelete="SET NULL"))
+    stage: Mapped[str] = mapped_column(String(20))
+    stage_dates: Mapped[dict] = mapped_column(JSON, default=dict)
+    origin: Mapped[str] = mapped_column(String(20))
+    trigger_key: Mapped[str | None] = mapped_column(String(80))
+    evidence_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    amount_text: Mapped[str | None] = mapped_column(Text)
+    amount_min: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    amount_max: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_amount: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    received_amount: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    approved_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    received_document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    approved_digest: Mapped[str | None] = mapped_column(String(64))
+    received_digest: Mapped[str | None] = mapped_column(String(64))
+
+
 class ApplicationRequirement(Base, TimestampMixin, TenantOwnedMixin):
     __tablename__ = "application_requirements"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
