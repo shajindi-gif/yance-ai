@@ -1840,6 +1840,21 @@
         "title": "BenchmarkOut",
         "type": "object"
       },
+      "BindingInput": {
+        "additionalProperties": false,
+        "properties": {
+          "operator_tenant_id": {
+            "format": "uuid",
+            "title": "Operator Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operator_tenant_id"
+        ],
+        "title": "BindingInput",
+        "type": "object"
+      },
       "BoardOut": {
         "properties": {
           "benchmark": {
@@ -2849,6 +2864,28 @@
           "verified_same_company"
         ],
         "title": "ConfirmationInput",
+        "type": "object"
+      },
+      "ConsentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "days": {
+            "maximum": 90.0,
+            "minimum": 7.0,
+            "title": "Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "confirmed"
+        ],
+        "title": "ConsentInput",
         "type": "object"
       },
       "ConsultantAsk": {
@@ -6990,6 +7027,67 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "ReleasedAggregate": {
+        "properties": {
+          "bands": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bands"
+          },
+          "park_id": {
+            "title": "Park Id",
+            "type": "string"
+          },
+          "park_name": {
+            "title": "Park Name",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "status": {
+            "enum": [
+              "awaiting_publication",
+              "released",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "park_id",
+          "park_name",
+          "status"
+        ],
+        "title": "ReleasedAggregate",
+        "type": "object"
+      },
       "RequiredMaterialCreate": {
         "properties": {
           "article": {
@@ -7960,6 +8058,27 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VerificationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_registration": {
+            "const": true,
+            "title": "Confirmed Registration",
+            "type": "boolean"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "confirmed_registration"
+        ],
+        "title": "VerificationInput",
         "type": "object"
       }
     },
@@ -19087,6 +19206,548 @@
           "orders",
           "payments",
           "invoices"
+        ]
+      }
+    },
+    "/api/v1/park-aggregates/admin/{park_id}/bind": {
+      "post": {
+        "operationId": "bind_api_v1_park_aggregates_admin__park_id__bind_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "park_id",
+            "required": true,
+            "schema": {
+              "title": "Park Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Bind",
+        "tags": [
+          "park-aggregates"
+        ]
+      }
+    },
+    "/api/v1/park-aggregates/admin/{park_id}/publish": {
+      "post": {
+        "operationId": "publish_api_v1_park_aggregates_admin__park_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "park_id",
+            "required": true,
+            "schema": {
+              "title": "Park Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Publish",
+        "tags": [
+          "park-aggregates"
+        ]
+      }
+    },
+    "/api/v1/park-aggregates/admin/{park_id}/verify/{company_id}": {
+      "post": {
+        "operationId": "verify_api_v1_park_aggregates_admin__park_id__verify__company_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "park_id",
+            "required": true,
+            "schema": {
+              "title": "Park Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Verify",
+        "tags": [
+          "park-aggregates"
+        ]
+      }
+    },
+    "/api/v1/park-aggregates/context": {
+      "get": {
+        "operationId": "context_api_v1_park_aggregates_context_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Context",
+        "tags": [
+          "park-aggregates"
+        ]
+      }
+    },
+    "/api/v1/park-aggregates/customer/{company_id}": {
+      "get": {
+        "operationId": "customer_api_v1_park_aggregates_customer__company_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Customer",
+        "tags": [
+          "park-aggregates"
+        ]
+      }
+    },
+    "/api/v1/park-aggregates/customer/{company_id}/{park_id}/grant": {
+      "post": {
+        "operationId": "grant_api_v1_park_aggregates_customer__company_id___park_id__grant_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "park_id",
+            "required": true,
+            "schema": {
+              "title": "Park Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Grant",
+        "tags": [
+          "park-aggregates"
+        ]
+      }
+    },
+    "/api/v1/park-aggregates/customer/{company_id}/{park_id}/revoke": {
+      "post": {
+        "operationId": "revoke_api_v1_park_aggregates_customer__company_id___park_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "park_id",
+            "required": true,
+            "schema": {
+              "title": "Park Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke",
+        "tags": [
+          "park-aggregates"
+        ]
+      }
+    },
+    "/api/v1/park-aggregates/operator/{park_id}": {
+      "get": {
+        "operationId": "operator_api_v1_park_aggregates_operator__park_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "park_id",
+            "required": true,
+            "schema": {
+              "title": "Park Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasedAggregate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Operator",
+        "tags": [
+          "park-aggregates"
         ]
       }
     },

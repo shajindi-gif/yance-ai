@@ -9,12 +9,26 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 export interface WorkspaceHome {
   tenant: {id: string; name: string}; user_id: string;
   companies: {id: string; name: string}[]; company: {id: string; name: string} | null;
-  ask_enabled: boolean; can_ask: boolean; local_evidence_enabled?: boolean; agency_delegation_enabled?: boolean;
+  ask_enabled: boolean; can_ask: boolean; local_evidence_enabled?: boolean; agency_delegation_enabled?: boolean; park_aggregates_enabled?: boolean;
   cards: {eligible_count: number; highest_amount_wan: number | null; deadline_count: number; nearest_deadline: string | null; missing_evidence_count: number};
   projects: {id: string; title: string; status: string}[];
   conversations: {id: string; title: string; status: string}[];
   next_action: {title: string; href: string};
 }
+export interface ParkAggregateContext {
+  can_manage: boolean;
+  parks: {id: string; name: string}[];
+}
+export interface ParkConsent {
+  park_id: string; park_name: string; expires_at: string | null; can_grant: boolean;
+  status: "active" | "expired" | "revoked" | "verified";
+}
+export interface ParkAggregateBoard {
+  park_id: string; park_name: string; published_at: string | null;
+  status: "awaiting_publication" | "released" | "suspended";
+  bands: Record<string, string | null> | null;
+}
+
 export interface AgencyContext {
   can_grant: boolean; can_receive: boolean; can_manage: boolean; recipient_id: string | null;
 }
@@ -1628,6 +1642,24 @@ class ApiClient {
   }
 
   // Tenant
+  async parkAggregateContext(signal?: AbortSignal) {
+    return this.request<ParkAggregateContext>("/park-aggregates/context", {signal, cache:"no-store"});
+  }
+
+  async parkConsent(companyId: string, signal?: AbortSignal) {
+    return this.request<{consent: ParkConsent | null}>(`/park-aggregates/customer/${encodeURIComponent(companyId)}`, {signal, cache:"no-store"});
+  }
+
+  async writeParkConsent(companyId: string, parkId: string, days?: number) {
+    return this.request<ParkConsent>(`/park-aggregates/customer/${encodeURIComponent(companyId)}/${encodeURIComponent(parkId)}/${days === undefined ? "revoke" : "grant"}`, {
+      method:"POST", body: days === undefined ? undefined : JSON.stringify({days, confirmed:true}),
+    });
+  }
+
+  async parkAggregateBoard(parkId: string, signal?: AbortSignal) {
+    return this.request<ParkAggregateBoard>(`/park-aggregates/operator/${encodeURIComponent(parkId)}`, {signal, cache:"no-store"});
+  }
+
   async agencyContext(signal?: AbortSignal) {
     return this.request<AgencyContext>("/agency-delegations/context", {signal, cache:"no-store"});
   }

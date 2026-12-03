@@ -51,6 +51,7 @@ export default function DashboardPage() {
           <span>按实效排序 · 同城 / 窗口 / 可申报优先</span>
         </Link>
       </div>
+      {home.park_aggregates_enabled && <p><Link href="/park-aggregates">打开园区汇总试点</Link></p>}
       {home.agency_delegation_enabled && <p><Link href="/agency">打开服务机构协作</Link></p>}
       <AskBox key={home.company?.id || 'empty'} home={home} refresh={refresh} conversationId={conversation} selectCompany={id => { setCompanyId(id); setConversation(undefined); }} />
       <div className={styles.cards}>

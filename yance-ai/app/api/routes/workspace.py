@@ -48,6 +48,7 @@ from app.services.llm.gateway import (
     last_call_id,
     verify_quotes,
 )
+from app.services.park_registry.aggregates import access_options as park_access_options
 from app.services.policies.applicability import policy_context_issues
 from app.services.policies.retrieval import hybrid_policy_candidates
 from app.services.policies.visibility import visible_policy_clause
@@ -169,6 +170,7 @@ def home(
     ).all()
     agency_access = access_options(db, principal)
     return {
+        "park_aggregates_enabled": any(park_access_options(db, principal)),
         "agency_delegation_enabled": agency_access["can_manage"] or agency_access["can_receive"],
         "tenant": {"id": str(tenant.id), "name": tenant.name},
         "user_id": str(principal.user.id),

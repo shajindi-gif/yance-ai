@@ -22,6 +22,9 @@ from app.models.models import (  # noqa: F401
     User,
 )
 
+# Independent park aggregate consent, separate from service-agency access.
+from app.models.park_aggregate import ParkAggregateConsent, ParkAggregatePilot  # noqa: F401
+
 # Include park models when Alembic loads metadata without importing API routes.
 from app.models.park_policy import (  # noqa: F401
     Park,

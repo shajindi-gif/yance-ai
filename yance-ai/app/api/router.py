@@ -17,6 +17,7 @@ from app.api.routes import (
     funding_os,
     funding_pipeline,
     ip_register,
+    park_aggregates,
     payments,
     policies,
     policy_engine,
@@ -43,6 +44,7 @@ api_router.include_router(analytics.router)
 api_router.include_router(agents.router)
 api_router.include_router(tenants.router)
 api_router.include_router(agency_delegation.router)
+api_router.include_router(park_aggregates.router)
 api_router.include_router(companies.router)
 api_router.include_router(rd_ledger.router)
 api_router.include_router(rd_statement.router)
