@@ -513,7 +513,7 @@ export default function CompanyProfilePage() {
       </section>
 
       <QualificationCheckup companyId={companyId} refreshKey={checkupKey} onReadiness={setReadiness} />
-      <RecognitionAnnouncements key={companyId} companyId={companyId} refreshKey={checkupKey}
+      <RecognitionAnnouncements key={`recognition-${companyId}`} companyId={companyId} refreshKey={checkupKey}
         currentDate={draft.high_tech_certified_at ?? null}
         onUseDate={(date) => {
           setDraft(current => current.high_tech_certified_at ? current : { ...current, high_tech_certified_at: date });
@@ -522,10 +522,10 @@ export default function CompanyProfilePage() {
           requestAnimationFrame(() => document.getElementById("profile-high-tech-certified")?.focus());
         }} />
       <AnnualRoadmap companyId={companyId} refreshKey={checkupKey} />
-      <IPRegister key={companyId} companyId={companyId} refreshKey={checkupKey}
+      <IPRegister key={`ip-${companyId}`} companyId={companyId} refreshKey={checkupKey}
         onChanged={() => setCheckupKey(value => value + 1)} />
-      <RDLedger key={companyId} companyId={companyId} />
-      <FundingPipeline key={companyId} companyId={companyId} refreshKey={checkupKey} />
+      <RDLedger key={`rd-${companyId}`} companyId={companyId} />
+      <FundingPipeline key={`funding-${companyId}`} companyId={companyId} refreshKey={checkupKey} />
 
       <section className={content.section}>
         <div className={content.sectionHeading}>
