@@ -1,0 +1,173 @@
+qualifications:
+  - key: innovative_sme
+    name: 创新型中小企业
+    policy_titles: [优质中小企业梯度培育管理暂行办法]
+    reference: 工信部企业〔2022〕63号附件1（过渡期间，核对属地公告）
+    held_field: innovative_sme_status
+    anchor: 创新型中小企业评价标准
+    source:
+      issuer: 工业和信息化部
+      effective_on: 2022-08-01
+      urls:
+        - https://www.miit.gov.cn/threestrategy/dtzx/zhzx/art/2022/art_eff8aa2758204e96a3e08b57e791bb7d.html
+        - https://wap.miit.gov.cn/threestrategy/dtzx/zhzx/art/2022/art_eff8aa2758204e96a3e08b57e791bb7d.html
+    notes:
+      - 这是分项自查。评分与其他直通条件属替代路径，融资子项有差距不等于不具备资格；按当年属地公告确认适用标准。
+    criteria:
+      - key: score
+        name: 核对自评总分及各项最低分
+        kind: manual
+        anchor: 创新能力指标得分不低于20分
+        source_policy_title: 优质中小企业梯度培育管理暂行办法
+      - key: direct_paths
+        name: 核对科技奖励、有效期内荣誉或研发机构等直通条件
+        kind: manual
+        anchor: 拥有经认定的省部级以上研发机构
+        source_policy_title: 优质中小企业梯度培育管理暂行办法
+      - key: qualified_equity
+        name: 股权融资直通路径（单项）
+        kind: min
+        fact: qualified_equity_financing_3y
+        unit: 元
+        threshold: 5000000
+        anchor: 近三年新增股权融资总额（合格机构投资者的实缴额）500万元以上
+        source_policy_title: 优质中小企业梯度培育管理暂行办法
+  - key: little_giant
+    name: 专精特新“小巨人”
+    policy_titles: [优质中小企业梯度培育管理办法]
+    reference: 工信部企业〔2026〕2号附件2（新申请）
+    held_field: little_giant_status
+    anchor: 已获得专精特新中小企业称号
+    section_end: 如无特殊说明
+    source: &rules2026
+      issuer: 工业和信息化部
+      effective_on: 2026-04-01
+      urls:
+        - https://wap.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_5546b1a622ea4d73bd2ca395b73bd4eb.html
+        - https://www.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_5546b1a622ea4d73bd2ca395b73bd4eb.html
+        - https://wap.miit.gov.cn/cms_files/filemanager/1226211233/attach/20261/0c74a1a375e741f2ae3a5672c298a19c.pdf
+    notes:
+      - 仅自查新申请。复核适用当年通知，部分指标与新申请不同。
+    criteria:
+      - key: prerequisite
+        name: 核对专精特新中小企业称号
+        kind: manual
+        anchor: 已获得专精特新中小企业称号
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: niche_years
+        name: 截至上年末的细分市场经营年限
+        kind: min_years_at_previous_year_end
+        fact: niche_market_since
+        unit: 年
+        threshold: 3
+        anchor: 截至上年末从事特定细分市场时间达3年以上
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: finance
+        name: 核对营收、主营占比、增长率和资产负债率
+        kind: manual
+        anchor: 上年度营业收入总额达5000万元以上
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: rd
+        name: 核对近两年研发费用与各年占比
+        kind: manual
+        anchor: 近两年研发费用合计不低于1200万元
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: ip
+        name: 核对主导产品知识产权及适用例外
+        kind: manual
+        anchor: 拥有4项以上与主导产品相关的
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: market
+        name: 核对市场占有率、知名度和影响力
+        kind: manual
+        anchor: 主导产品在国内或国际细分市场占有率达到10%以上或国内前三名
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: chain
+        name: 核对主导产品所属领域和产业链作用
+        kind: manual
+        anchor: 主导产品属于制造业核心基础零部件
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: score
+        name: 核对本年度专精特新发展评价得分
+        kind: manual
+        anchor: 本年度中小企业专精特新发展评价得分达60分以上
+        source_policy_title: 优质中小企业梯度培育管理办法
+  - key: specialized_sme_current
+    name: 专精特新中小企业
+    policy_titles: [优质中小企业梯度培育管理办法]
+    reference: 工信部企业〔2026〕2号附件1（新申请）
+    held_field: specialized_sme_status
+    certified_field: specialized_sme_certified_at
+    validity_years: 3
+    anchor: 已获得科技和创新型中小企业称号
+    section_end: 已获得专精特新中小企业称号
+    source: *rules2026
+    notes:
+      - 本版按新申请口径展示；复核以主管部门当期通知为准。
+    criteria:
+      - key: prerequisite
+        name: 核对科技或创新型中小企业称号
+        kind: manual
+        anchor: 已获得科技和创新型中小企业称号
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: niche_years
+        name: 截至上年末的细分市场经营年限
+        kind: min_years_at_previous_year_end
+        fact: niche_market_since
+        unit: 年
+        threshold: 3
+        anchor: 截至上年末从事特定细分市场时间达3年以上
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: finance
+        name: 核对营收或股权投资、主营占比及资产负债率
+        kind: manual
+        anchor: 上年度营业收入总额达1500万元以上
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: rd
+        name: 核对近两年各年研发费用和占比
+        kind: manual
+        anchor: 近两年研发费用均不低于100万元
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: ip
+        name: 核对主导产品知识产权及适用例外
+        kind: manual
+        anchor: 拥有1项以上与主导产品相关的
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: market
+        name: 核对市场地位和影响力
+        kind: manual
+        anchor: 主导产品在国内或国际细分市场占有率较为靠前
+        source_policy_title: 优质中小企业梯度培育管理办法
+      - key: score
+        name: 核对本年度专精特新发展评价得分
+        kind: manual
+        anchor: 本年度中小企业专精特新发展评价得分达50分以上
+        source_policy_title: 优质中小企业梯度培育管理办法
+obligations:
+  - key: high_tech_report
+    qualification_key: high_tech
+    title: 高新技术企业年度发展情况报表
+    source_policy_title: 高新技术企业认定管理办法
+    source:
+      issuer: 科技部 财政部 税务总局
+      effective_on: 2016-01-01
+      urls:
+        - https://www.fxhz.gov.cn/content/2024/918017.html
+        - https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2016/201602/t20160205_123998.html
+        - https://most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2016/201602/t20160205_123998.html
+    anchor: 应每年5月底前
+    month: 5
+    detail: 按认定办法常规期限。请核对企业证书有效期及主管部门当年通知。
+  - key: tech_sme_review
+    qualification_key: tech_sme
+    title: 科技型中小企业年度评价
+    source_policy_title: 科技型中小企业评价办法
+    source:
+      issuer: 科技部 财政部 国家税务总局
+      effective_on: 2017-05-10
+      urls:
+        - https://www.szns.gov.cn/ztzl/nsrdzt/2026ggpyfwzq/zczq/content/post_12861834.html
+        - https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2017/201705/t20170510_132709.html
+        - https://most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2017/201705/t20170510_132709.html
+    anchor: 并对本企业是否仍符合科技型中小企业条件进行自主评价
+    detail: 新年度与属地填报窗口以当年通知为准。

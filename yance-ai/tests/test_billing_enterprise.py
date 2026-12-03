@@ -299,7 +299,10 @@ def test_feature_flags_are_platform_managed_tenant_scoped_and_audited():
 
         listed = client.get("/api/v1/admin/feature-flags", headers=platform_headers)
         assert listed.status_code == 200
-        assert listed.json()["tenant_overrides"][0]["tenant_id"] == target_tenant_id
+        assert any(
+            row["key"] == "new_policy_agent" and row["tenant_id"] == target_tenant_id and row["enabled"]
+            for row in listed.json()["tenant_overrides"]
+        )
         removed = client.delete(
             f"/api/v1/admin/feature-flags/new_policy_agent/tenants/{target_tenant_id}",
             headers=platform_headers,

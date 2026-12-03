@@ -1,0 +1,248 @@
+catalog_version: "roots-districts-20261118.1"
+generated_at: "2026-11-18T00:00:00+00:00"
+notes: |
+  核心科创区县站点根清单（30 个重点科创城市的重点区/县），供
+  scripts/policy_collection/expand_sources.py 自动发现政策栏目。域名均经 DNS 校验。
+  区县级政策的发布主体是区县人民政府及其科技主管部门，因此 level=district，
+  与 park 级（园区管委会）互为补充，不互相替代。
+roots:
+  - prefix: dist_bjhd
+    name: 海淀区人民政府
+    authority: 北京市海淀区人民政府
+    level: district
+    province: 北京市
+    city: 北京市
+    district: 海淀区
+    root_url: http://www.bjhd.gov.cn/
+  - prefix: dist_bjcy
+    name: 朝阳区人民政府
+    authority: 北京市朝阳区人民政府
+    level: district
+    province: 北京市
+    city: 北京市
+    district: 朝阳区
+    root_url: https://www.bjchy.gov.cn/
+  - prefix: dist_shpd
+    name: 浦东新区人民政府
+    authority: 上海市浦东新区人民政府
+    level: district
+    province: 上海市
+    city: 上海市
+    district: 浦东新区
+    root_url: https://www.pudong.gov.cn/
+  - prefix: dist_szns
+    name: 南山区人民政府
+    authority: 深圳市南山区人民政府
+    level: district
+    province: 广东省
+    city: 深圳市
+    district: 南山区
+    root_url: https://www.szns.gov.cn/
+  - prefix: dist_szft
+    name: 福田区人民政府
+    authority: 深圳市福田区人民政府
+    level: district
+    province: 广东省
+    city: 深圳市
+    district: 福田区
+    root_url: https://www.szft.gov.cn/
+  - prefix: dist_gzhp
+    name: 黄埔区人民政府
+    authority: 广州市黄埔区人民政府
+    level: district
+    province: 广东省
+    city: 广州市
+    district: 黄埔区
+    root_url: https://www.hp.gov.cn/
+  - prefix: dist_hzsc
+    name: 上城区人民政府
+    authority: 杭州市上城区人民政府
+    level: district
+    province: 浙江省
+    city: 杭州市
+    district: 上城区
+    root_url: https://www.hzsc.gov.cn/
+  - prefix: dist_njjn
+    name: 江宁区人民政府
+    authority: 南京市江宁区人民政府
+    level: district
+    province: 江苏省
+    city: 南京市
+    district: 江宁区
+    root_url: http://www.jiangning.gov.cn/
+  - prefix: dist_szwz
+    name: 吴中区人民政府
+    authority: 苏州市吴中区人民政府
+    level: district
+    province: 江苏省
+    city: 苏州市
+    district: 吴中区
+    root_url: http://www.szwz.gov.cn/
+  - prefix: dist_whhs
+    name: 洪山区人民政府
+    authority: 武汉市洪山区人民政府
+    level: district
+    province: 湖北省
+    city: 武汉市
+    district: 洪山区
+    root_url: https://www.hongshan.gov.cn/
+  - prefix: dist_xayt
+    name: 雁塔区人民政府
+    authority: 西安市雁塔区人民政府
+    level: district
+    province: 陕西省
+    city: 西安市
+    district: 雁塔区
+    root_url: https://www.yanta.gov.cn/
+  - prefix: dist_hfss
+    name: 蜀山区人民政府
+    authority: 合肥市蜀山区人民政府
+    level: district
+    province: 安徽省
+    city: 合肥市
+    district: 蜀山区
+    root_url: https://www.hfss.gov.cn/
+  - prefix: dist_csyl
+    name: 岳麓区人民政府
+    authority: 长沙市岳麓区人民政府
+    level: district
+    province: 湖南省
+    city: 长沙市
+    district: 岳麓区
+    root_url: http://www.yuelu.gov.cn/
+  - prefix: dist_zzzy
+    name: 中原区人民政府
+    authority: 郑州市中原区人民政府
+    level: district
+    province: 河南省
+    city: 郑州市
+    district: 中原区
+    root_url: http://www.zhongyuan.gov.cn/
+  - prefix: dist_qdcy
+    name: 城阳区人民政府
+    authority: 青岛市城阳区人民政府
+    level: district
+    province: 山东省
+    city: 青岛市
+    district: 城阳区
+    root_url: https://www.chengyang.gov.cn/
+  - prefix: dist_nbyz
+    name: 鄞州区人民政府
+    authority: 宁波市鄞州区人民政府
+    level: district
+    province: 浙江省
+    city: 宁波市
+    district: 鄞州区
+    root_url: http://www.nbyz.gov.cn/
+  - prefix: dist_wxxw
+    name: 新吴区人民政府
+    authority: 无锡市新吴区人民政府
+    level: district
+    province: 江苏省
+    city: 无锡市
+    district: 新吴区
+    root_url: https://www.wnd.gov.cn/
+  - prefix: dist_czxb
+    name: 新北区人民政府
+    authority: 常州市新北区人民政府
+    level: district
+    province: 江苏省
+    city: 常州市
+    district: 新北区
+    root_url: https://www.cznd.gov.cn/
+  - prefix: dist_jnlx
+    name: 历下区人民政府
+    authority: 济南市历下区人民政府
+    level: district
+    province: 山东省
+    city: 济南市
+    district: 历下区
+    root_url: https://www.lixia.gov.cn/
+  - prefix: dist_fzmh
+    name: 闽侯县人民政府
+    authority: 福州市闽侯县人民政府
+    level: district
+    province: 福建省
+    city: 福州市
+    district: 闽侯县
+    root_url: https://www.minhou.gov.cn/
+  - prefix: dist_xmhl
+    name: 湖里区人民政府
+    authority: 厦门市湖里区人民政府
+    level: district
+    province: 福建省
+    city: 厦门市
+    district: 湖里区
+    root_url: https://www.huli.gov.cn/
+  - prefix: dist_kmwh
+    name: 五华区人民政府
+    authority: 昆明市五华区人民政府
+    level: district
+    province: 云南省
+    city: 昆明市
+    district: 五华区
+    root_url: https://www.kmwh.gov.cn/
+  - prefix: dist_gygsh
+    name: 观山湖区人民政府
+    authority: 贵阳市观山湖区人民政府
+    level: district
+    province: 贵州省
+    city: 贵阳市
+    district: 观山湖区
+    root_url: https://www.guanshanhu.gov.cn/
+  - prefix: dist_nnxx
+    name: 西乡塘区人民政府
+    authority: 南宁市西乡塘区人民政府
+    level: district
+    province: 广西壮族自治区
+    city: 南宁市
+    district: 西乡塘区
+    root_url: https://www.xxtq.gov.cn/
+  - prefix: dist_sjzd
+    name: 正定县人民政府
+    authority: 石家庄市正定县人民政府
+    level: district
+    province: 河北省
+    city: 石家庄市
+    district: 正定县
+    root_url: https://www.zd.gov.cn/
+  - prefix: dist_hrbsb
+    name: 松北区人民政府
+    authority: 哈尔滨市松北区人民政府
+    level: district
+    province: 黑龙江省
+    city: 哈尔滨市
+    district: 松北区
+    root_url: https://www.songbei.gov.cn/
+  - prefix: dist_cccy
+    name: 朝阳区人民政府
+    authority: 长春市朝阳区人民政府
+    level: district
+    province: 吉林省
+    city: 长春市
+    district: 朝阳区
+    root_url: http://www.ccchaoyang.gov.cn/
+  - prefix: dist_syhn
+    name: 浑南区人民政府
+    authority: 沈阳市浑南区人民政府
+    level: district
+    province: 辽宁省
+    city: 沈阳市
+    district: 浑南区
+    root_url: https://www.hunnan.gov.cn/
+  - prefix: dist_dgssl
+    name: 东莞松山湖高新技术产业开发区
+    authority: 东莞市松山湖高新技术产业开发区管理委员会
+    level: district
+    province: 广东省
+    city: 东莞市
+    district: 松山湖
+    root_url: https://ssl.dg.gov.cn/
+  - prefix: dist_zhxz
+    name: 香洲区人民政府
+    authority: 珠海市香洲区人民政府
+    level: district
+    province: 广东省
+    city: 珠海市
+    district: 香洲区
+    root_url: https://www.zhxz.gov.cn/

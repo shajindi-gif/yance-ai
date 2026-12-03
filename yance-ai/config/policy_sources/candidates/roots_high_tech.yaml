@@ -1,0 +1,233 @@
+catalog_version: "roots-hightech-20261118.2"
+generated_at: "2026-11-18T00:00:00+00:00"
+notes: |
+  国家级高新区站点根清单，供 scripts/policy_collection/expand_sources.py 自动发现政策栏目
+  并实测验证。域名均经 DNS（DoH 223.5.5.5）校验存在 A 记录，栏目路径不手写，由脚本从
+  首页链接自动判定，避免死链与伪覆盖。
+  未能确证官方站点的园区（长沙、济南、哈尔滨、石家庄、东莞松山湖、山西综改示范区、
+  乌鲁木齐）暂不登记，改由所在市级/区县级科技主管部门来源覆盖，待确证域名后再补。
+roots:
+  - prefix: park_zgc
+    name: 中关村国家自主创新示范区
+    authority: 北京市科学技术委员会、中关村科技园区管理委员会
+    level: park
+    province: 北京市
+    city: 北京市
+    district: 海淀区
+    root_url: https://kw.beijing.gov.cn/
+  - prefix: park_zhangjiang
+    name: 上海张江高新技术产业开发区
+    authority: 上海市浦东新区人民政府
+    level: park
+    province: 上海市
+    city: 上海市
+    district: 浦东新区
+    root_url: https://www.pudong.gov.cn/
+  - prefix: park_tjbh
+    name: 天津滨海高新技术产业开发区
+    authority: 天津滨海高新技术产业开发区管理委员会
+    level: park
+    province: 天津市
+    city: 天津市
+    district: 滨海新区
+    root_url: https://www.tht.gov.cn/
+  - prefix: park_cq
+    name: 重庆高新技术产业开发区
+    authority: 重庆高新技术产业开发区管理委员会
+    level: park
+    province: 重庆市
+    city: 重庆市
+    district: 九龙坡区
+    root_url: https://gxq.cq.gov.cn/
+  - prefix: park_gdd
+    name: 广州高新技术产业开发区
+    authority: 广州开发区管理委员会
+    level: park
+    province: 广东省
+    city: 广州市
+    district: 黄埔区
+    root_url: https://www.gdd.gov.cn/
+  - prefix: park_hhtz
+    name: 杭州高新技术产业开发区
+    authority: 杭州高新技术产业开发区（滨江）管理委员会
+    level: park
+    province: 浙江省
+    city: 杭州市
+    district: 滨江区
+    root_url: https://www.hhtz.gov.cn/
+  - prefix: park_njna
+    name: 南京高新技术产业开发区
+    authority: 南京江北新区管理委员会
+    level: park
+    province: 江苏省
+    city: 南京市
+    district: 浦口区
+    root_url: https://njna.nanjing.gov.cn/
+  - prefix: park_sip
+    name: 苏州工业园区
+    authority: 苏州工业园区管理委员会
+    level: park
+    province: 江苏省
+    city: 苏州市
+    district: 工业园区
+    root_url: https://www.sipac.gov.cn/
+  - prefix: park_wnd
+    name: 无锡高新技术产业开发区
+    authority: 无锡高新技术产业开发区管理委员会
+    level: park
+    province: 江苏省
+    city: 无锡市
+    district: 新吴区
+    root_url: https://www.wnd.gov.cn/
+  - prefix: park_czxd
+    name: 常州高新技术产业开发区
+    authority: 常州高新技术产业开发区管理委员会
+    level: park
+    province: 江苏省
+    city: 常州市
+    district: 新北区
+    root_url: http://www.czxd.gov.cn/
+  - prefix: park_nbhtz
+    name: 宁波高新技术产业开发区
+    authority: 宁波高新技术产业开发区管理委员会
+    level: park
+    province: 浙江省
+    city: 宁波市
+    district: 鄞州区
+    root_url: http://www.nbhtz.gov.cn/
+  - prefix: park_hefei
+    name: 合肥高新技术产业开发区
+    authority: 合肥高新技术产业开发区管理委员会
+    level: park
+    province: 安徽省
+    city: 合肥市
+    district: 蜀山区
+    root_url: https://gxq.hefei.gov.cn/
+  - prefix: park_wehdz
+    name: 武汉东湖新技术开发区
+    authority: 武汉东湖新技术开发区管理委员会
+    level: park
+    province: 湖北省
+    city: 武汉市
+    district: 洪山区
+    root_url: https://www.wehdz.gov.cn/
+  - prefix: park_zzgx
+    name: 郑州高新技术产业开发区
+    authority: 郑州高新技术产业开发区管理委员会
+    level: park
+    province: 河南省
+    city: 郑州市
+    district: 中原区
+    root_url: https://www.zzgx.gov.cn/
+  - prefix: park_xa
+    name: 西安高新技术产业开发区
+    authority: 西安高新技术产业开发区管理委员会
+    level: park
+    province: 陕西省
+    city: 西安市
+    district: 雁塔区
+    root_url: https://xdz.xa.gov.cn/
+  - prefix: park_cdht
+    name: 成都高新技术产业开发区
+    authority: 成都高新技术产业开发区管理委员会
+    level: park
+    province: 四川省
+    city: 成都市
+    district: 武侯区
+    root_url: https://www.cdht.gov.cn/
+  - prefix: park_dlhitech
+    name: 大连高新技术产业园区
+    authority: 大连高新技术产业园区管理委员会
+    level: park
+    province: 辽宁省
+    city: 大连市
+    district: 甘井子区
+    root_url: https://www.dlhitech.gov.cn/
+  - prefix: park_ccgx
+    name: 长春高新技术产业开发区
+    authority: 长春高新技术产业开发区管理委员会
+    level: park
+    province: 吉林省
+    city: 长春市
+    district: 朝阳区
+    root_url: https://www.ccgx.gov.cn/
+  - prefix: park_sy
+    name: 沈阳高新技术产业开发区
+    authority: 沈阳高新技术产业开发区管理委员会
+    level: park
+    province: 辽宁省
+    city: 沈阳市
+    district: 浑南区
+    root_url: https://www.sygxq.gov.cn/
+  - prefix: park_zhhitech
+    name: 珠海高新技术产业开发区
+    authority: 珠海高新技术产业开发区管理委员会
+    level: park
+    province: 广东省
+    city: 珠海市
+    district: 香洲区
+    root_url: https://www.zhuhai-hitech.gov.cn/
+  - prefix: park_fs
+    name: 佛山高新技术产业开发区
+    authority: 佛山高新技术产业开发区管理委员会
+    level: park
+    province: 广东省
+    city: 佛山市
+    district: 南海区
+    root_url: https://fs-hitech.foshan.gov.cn/
+  - prefix: park_fz
+    name: 福州高新技术产业开发区
+    authority: 福州高新技术产业开发区管理委员会
+    level: park
+    province: 福建省
+    city: 福州市
+    district: 闽侯县
+    root_url: https://fzgxq.fuzhou.gov.cn/
+  - prefix: park_gy
+    name: 贵阳高新技术产业开发区
+    authority: 贵阳高新技术产业开发区管理委员会
+    level: park
+    province: 贵州省
+    city: 贵阳市
+    district: 观山湖区
+    root_url: https://gxq.guiyang.gov.cn/
+  - prefix: park_km
+    name: 昆明高新技术产业开发区
+    authority: 昆明高新技术产业开发区管理委员会
+    level: park
+    province: 云南省
+    city: 昆明市
+    district: 五华区
+    root_url: http://gxq.km.gov.cn/
+  - prefix: park_lz
+    name: 兰州高新技术产业开发区
+    authority: 兰州高新技术产业开发区管理委员会
+    level: park
+    province: 甘肃省
+    city: 兰州市
+    district: 城关区
+    root_url: https://gxq.lanzhou.gov.cn/
+  - prefix: park_nn
+    name: 南宁高新技术产业开发区
+    authority: 南宁高新技术产业开发区管理委员会
+    level: park
+    province: 广西壮族自治区
+    city: 南宁市
+    district: 西乡塘区
+    root_url: https://gxq.nanning.gov.cn/
+  - prefix: park_xmtorch
+    name: 厦门火炬高技术产业开发区
+    authority: 厦门火炬高技术产业开发区管理委员会
+    level: park
+    province: 福建省
+    city: 厦门市
+    district: 湖里区
+    root_url: https://xmtorch.xm.gov.cn/
+  - prefix: park_qd
+    name: 青岛高新技术产业开发区
+    authority: 青岛高新技术产业开发区管理委员会
+    level: park
+    province: 山东省
+    city: 青岛市
+    district: 城阳区
+    root_url: https://gxq.qingdao.gov.cn/

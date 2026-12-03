@@ -1,0 +1,16 @@
+high_tech:
+  version: draft-1
+  review_status: pending
+  source_url: null
+  effective_on: null
+  reviewed_by: null
+  reviewed_at: null
+  mappings: {}
+additional_deduction:
+  version: draft-1
+  review_status: pending
+  source_url: null
+  effective_on: null
+  reviewed_by: null
+  reviewed_at: null
+  mappings: {}

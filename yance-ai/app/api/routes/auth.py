@@ -43,8 +43,12 @@ from app.services.email_code import (
     send_reset_code,
 )
 from app.services.notifications.email import is_email_configured
+from app.services.sms import is_sms_configured
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# Hash of a random throwaway secret, computed once; used to equalise login timing.
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 logger = structlog.get_logger()
 
 
@@ -236,7 +240,7 @@ def login(
     x_tenant_slug: str | None = Header(default=None, alias="X-Tenant-Slug"),
 ) -> Token:
     client_ip = _client_ip(request)
-    if login_is_limited(db, client_ip):
+    if login_is_limited(db, client_ip, form.username):
         raise HTTPException(
             status_code=429, detail="登录失败次数过多，请 15 分钟后再试"
         )
@@ -262,14 +266,18 @@ def login(
         ),
         None,
     )
+    if not users:
+        # ACC-07: spend the same password-hash work as for a real account so
+        # response time does not reveal whether the e-mail is registered.
+        verify_password(form.password, _DUMMY_PASSWORD_HASH)
     if not user:
-        login_failure(db, client_ip)
+        login_failure(db, client_ip, form.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    login_success(db, client_ip)
+    login_success(db, user.email)
     record_event(
         db,
         tenant_id=user.tenant_id,
@@ -305,9 +313,15 @@ def auth_config() -> dict:
     """Public capability flags so the login page can hide unavailable tabs."""
     return {
         "email_login_enabled": is_email_configured(),
+        "sms_login_enabled": is_sms_configured(),
         "logout_all_devices_enabled": True,
         "agent_cancellation_enabled": True,
         "district_profile_enabled": True,
+        "application_workspace_revision": 2,
+        "feedback_revision": 1,
+        "sales_request_revision": 1,
+        "checkout_idempotency_revision": 1,
+        "checkout_resume_revision": 1,
     }
 
 
@@ -595,8 +609,8 @@ def password_reset_confirm(
 
 
 @router.get("/me", response_model=UserOut)
-def me(principal: Principal = Depends(get_principal)) -> User:
-    return principal.user
+def me(principal: Principal = Depends(get_principal)) -> UserOut:
+    return UserOut.model_validate(principal.user).model_copy(update={"role": principal.role})
 
 
 @router.post("/logout", status_code=204)

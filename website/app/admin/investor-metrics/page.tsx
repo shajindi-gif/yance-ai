@@ -8,7 +8,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import AppShell from "@/components/workspace/AppShell";
 import styles from "@/components/workspace/AdminDashboard.module.css";
-import api, { type InvestorMetrics } from "@/lib/api";
+import api, { type AnnualSubscriptionMetrics, type InvestorMetrics } from "@/lib/api";
 
 const METRICS: Array<[keyof InvestorMetrics["totals"], string, string]> = [
   ["total_users", "Total Users", "users"],
@@ -36,6 +36,7 @@ function metricValue(key: keyof InvestorMetrics["totals"], value: number | null)
 
 export default function InvestorMetricsPage() {
   const [metrics, setMetrics] = useState<InvestorMetrics | null>(null);
+  const [annual, setAnnual] = useState<AnnualSubscriptionMetrics | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -46,7 +47,10 @@ export default function InvestorMetricsPage() {
       return;
     }
     api.getInvestorMetrics()
-      .then(setMetrics)
+      .then(result => {
+        setMetrics(result);
+        void api.getAnnualSubscriptionMetrics().then(setAnnual).catch(() => undefined);
+      })
       .catch((loadError) => setError(loadError instanceof Error ? loadError.message : "融资指标加载失败"))
       .finally(() => setLoading(false));
   }, []);
@@ -65,6 +69,19 @@ export default function InvestorMetricsPage() {
       {METRICS.map(([key, label, note]) => <div className={styles.metricCard} key={key}><strong>{metricValue(key, metrics.totals[key])}</strong><span>{label}</span><small>{note}</small></div>)}
       {metrics.revenue_by_currency.length ? metrics.revenue_by_currency.map((item) => <div className={styles.metricCard} key={item.currency}><strong>{item.amount.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</strong><span>Revenue · {item.currency}</span><small>paid orders only</small></div>) : <div className={styles.metricCard}><strong>0</strong><span>Revenue</span><small>No paid orders</small></div>}
     </div>
+
+    {annual ? <section className={styles.panel}>
+      <div className={styles.panelHeader}><div><h2>企业年付经营指标</h2><p>以服务端已确认付款和企业动作计算。</p></div></div>
+      <div className={styles.metricGrid}>
+        <div className={styles.metricCard}><strong>{annual.active_paid_companies}</strong><span>有效付费企业</span></div>
+        <div className={styles.metricCard}><strong>{annual.managed_companies_confirmed_facts_only}</strong><span>在管企业（已确认事实口径）</span></div>
+        <div className={styles.metricCard}><strong>{annual.qualification_checkup_views_30d}</strong><span>近 30 天体检查看次数</span></div>
+        {Object.entries(annual.arr_by_currency).map(([currency, value]) => <div className={styles.metricCard} key={currency}>
+          <strong>{value}</strong><span>有效年付合同金额 · {currency}</span><small>每家均值 {annual.arpa_by_currency[currency]}</small>
+        </div>)}
+      </div>
+      <details><summary>尚未形成可计算样本的指标</summary><ul>{Object.entries(annual.unavailable).map(([key, reason]) => <li key={key}>{reason}</li>)}</ul></details>
+    </section> : null}
 
     <div className={styles.twoColumn}>
       <section className={styles.panel}>

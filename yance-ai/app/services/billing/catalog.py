@@ -22,7 +22,7 @@ def active_price(db: Session, plan_id: UUID) -> PriceVersion | None:
 
 
 def list_plan_catalog(db: Session) -> list[dict]:
-    plans = db.scalars(select(Plan).where(Plan.status == "active").order_by(Plan.tier)).all()
+    plans = db.scalars(select(Plan).where(Plan.status == "active", Plan.code.notin_(("qualification_tracking", "growth"))).order_by(Plan.tier)).all()
     return [
         {
             "code": plan.code,
@@ -57,6 +57,7 @@ def ensure_current_subscription(db: Session, tenant_id: UUID) -> tuple[Subscript
         select(Subscription)
         .where(
             Subscription.tenant_id == tenant_id,
+            Subscription.company_id.is_(None),
             Subscription.status.in_(("active", "grace_period")),
             Subscription.current_period_end > now,
         )

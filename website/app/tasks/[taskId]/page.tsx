@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { InlineAlert } from "@/components/ui/InlineAlert";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PageHeader } from "@/components/ui/PageHeader";
+import flow from "@/components/workspace/CoreWorkflow.module.css";
 import AppShell from "@/components/workspace/AppShell";
 import content from "@/components/workspace/WorkspaceContent.module.css";
 import api, { type NextAction, type TaskDetail } from "@/lib/api";
@@ -167,6 +168,46 @@ export default function TaskDetailPage() {
     );
   }
 
+  if (task.qualification_evidence) {
+    const evidence = task.qualification_evidence;
+    const completed = task.status === "evidence_completed";
+    return (
+      <AppShell>
+        <PageHeader eyebrow="企业补证" title={task.title} description={task.company_name}
+          actions={<ButtonLink href={evidence.company_id ? `/companies/${encodeURIComponent(evidence.company_id)}` : "/tasks"} variant="secondary">
+            {evidence.company_id ? "返回企业资料" : "返回任务列表"}
+          </ButtonLink>}
+        />
+        {error && <InlineAlert>{error}</InlineAlert>}
+        <section className={content.card}>
+          <Badge tone={completed ? "success" : "warning"}>{completed ? "已完成" : "待补证"}</Badge>
+          <p className={content.cardIntro}>{task.description}</p>
+          {evidence.due_on && <p>截止日期 {evidence.due_on}</p>}
+          {evidence.source && (
+            <details>
+              <summary>查看任务创建时的原文依据</summary>
+              <blockquote className={flow.evidenceQuote}><p>{evidence.source.quote}</p></blockquote>
+            </details>
+          )}
+          <p className={content.meta}>请在企业资料中补充对应信息。标记完成只更新任务状态。</p>
+          {!completed && <Button type="button" disabled={submitting} onClick={async () => {
+            if (submitting) return;
+            setSubmitting(true);
+            setError("");
+            try {
+              const result = await api.completeQualificationEvidence(taskId);
+              setTask(current => current ? {...current, status: result.status} : current);
+            } catch (failure) {
+              setError(failure instanceof Error ? failure.message : "暂时无法完成补证任务，可以重试。");
+            } finally {
+              setSubmitting(false);
+            }
+          }}>{submitting ? "正在保存…" : "标记补证完成"}</Button>}
+        </section>
+      </AppShell>
+    );
+  }
+
   const running = task.status === "running" || task.status === "queued";
   const done = task.status === "delivered" || task.status === "accepted";
   const progress = task.progress || 0;
@@ -175,7 +216,7 @@ export default function TaskDetailPage() {
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Application task"
+        eyebrow="申报任务"
         title={task.title}
         description="查看当前执行状态、交付版本和真实执行记录。关键材料必须由用户验收。"
         actions={
@@ -191,9 +232,9 @@ export default function TaskDetailPage() {
         <section className={content.card}>
           <div className={content.cardHeader}>
             <div>
-              <h1>{task.company_name || "未命名企业"}</h1>
+              <h2>{task.company_name || "未命名企业"}</h2>
               <div className={content.detailMeta}>
-                <span>Task ID: {task.id}</span>
+                <span>任务编号 {task.id}</span>
                 <span>{new Date(task.created_at).toLocaleString("zh-CN")}</span>
               </div>
             </div>

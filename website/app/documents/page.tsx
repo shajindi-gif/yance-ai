@@ -68,14 +68,15 @@ export default function DocumentsPage() {
     [companies],
   );
 
-  const load = async () => {
+  const load = async (targetCompany?: string | null) => {
     const [documentResult, companyResult] = await Promise.all([
       api.getDocuments(),
       api.getCompanies(),
     ]);
     setDocuments(documentResult);
     setCompanies(companyResult);
-    setCompanyId((current) => current || companyResult[0]?.id || "");
+    setCompanyId((current) => current ||
+      companyResult.find(company => company.id === targetCompany)?.id || companyResult[0]?.id || "");
   };
 
   const importUrl = async () => {
@@ -102,11 +103,17 @@ export default function DocumentsPage() {
 
   useEffect(() => {
     if (!api.isAuthenticated()) {
-      router.push("/login");
+      router.push(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       return;
     }
     let active = true;
-    load()
+    const query = new URLSearchParams(window.location.search);
+    const targetDocument = query.get("document");
+    const targetCompany = query.get("company");
+    const detailRequest = targetDocument ? api.getDocument(targetDocument).then(result => {
+      if (active) setDetail(result);
+    }) : Promise.resolve();
+    Promise.all([load(targetCompany), detailRequest])
       .catch((loadError) => {
         if (active) {
           setError(loadError instanceof Error ? loadError.message : "企业资料加载失败");

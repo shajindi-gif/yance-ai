@@ -79,7 +79,8 @@ class UserCreate(BaseModel):
 class UserOut(ORMModel):
     id: UUID
     tenant_id: UUID
-    email: EmailStr
+    email: EmailStr | None
+    phone: str | None = None
     full_name: str
     role: UserRole
     is_active: bool
@@ -132,6 +133,15 @@ class CompanyProfileData(BaseModel):
     core_products: list[str] = Field(default_factory=list, max_length=100)
     rd_summary: str | None = Field(default=None, max_length=4000)
     rd_expense_ratio: float | None = Field(default=None, ge=0, le=100)
+    # Phase B qualification self-check and expiry tracking (all optional).
+    tech_staff_ratio: float | None = Field(default=None, ge=0, le=100)
+    high_tech_revenue_ratio: float | None = Field(default=None, ge=0, le=100)
+    total_assets: float | None = Field(default=None, ge=0)
+    rd_expense_amount: float | None = Field(default=None, ge=0)
+    niche_market_since: date | None = None
+    qualified_equity_financing_3y: float | None = Field(default=None, ge=0, le=1_000_000_000_000, allow_inf_nan=False)
+    high_tech_certified_at: date | None = None
+    specialized_sme_certified_at: date | None = None
     talent_summary: str | None = Field(default=None, max_length=4000)
     projects: list[str] = Field(default_factory=list, max_length=100)
     current_needs: list[str] = Field(default_factory=list, max_length=100)
@@ -436,6 +446,9 @@ class ApplicationDocumentLinkCreate(BaseModel):
 
 
 class ApplicationCommentCreate(BaseModel):
+    client_request_id: UUID | None = None
+    proposed_summary: str | None = Field(default=None, min_length=2, max_length=5000)
+    artifact_id: UUID | None = None
     body: str = Field(min_length=1, max_length=4000)
 
 
@@ -464,6 +477,7 @@ class ApplicationArtifactReview(BaseModel):
 class OrderCreate(BaseModel):
     product_code: str
     resource_id: UUID | None = None
+    client_request_id: UUID | None = None
 
 
 class PaymentCreate(BaseModel):
@@ -521,6 +535,7 @@ class OrderOut(ORMModel):
     currency: str
     resource_type: str | None
     resource_id: UUID | None
+    expires_at: datetime | None = None
     status: str
     created_at: datetime
 
@@ -532,9 +547,17 @@ class AnalyticsEventCreate(BaseModel):
 
 
 class FeedbackCreate(BaseModel):
-    category: Literal["product", "data", "policy", "billing", "support"] = "product"
+    category: Literal["product", "data", "policy", "billing", "support", "sales"] = "product"
     message: str = Field(min_length=2, max_length=5000)
     route: str | None = Field(default=None, max_length=500)
+    client_request_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_message(self):
+        self.message = self.message.strip()
+        if len(self.message) < 2:
+            raise ValueError("反馈内容去除空白后至少需要两个字符")
+        return self
 
 
 class FeedbackStatusUpdate(BaseModel):

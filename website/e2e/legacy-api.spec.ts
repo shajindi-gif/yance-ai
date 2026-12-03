@@ -22,11 +22,14 @@ test('older API supports profile saving and local logout without new endpoints',
   await expect(page.getByLabel('区县', { exact: true })).toHaveCount(0);
   await page.getByLabel('所属行业', { exact: true }).fill('人工智能');
   const saveRequest = page.waitForRequest((req) => req.method() === 'PUT' && req.url().endsWith(`/companies/${company.id}/profile`));
-  await page.getByRole('button', { name: '保存草稿', exact: true }).click();
+  await page.getByRole('button', { name: '保存本步', exact: true }).click();
   expect((await saveRequest).postDataJSON()).not.toHaveProperty('district');
-  await expect(page.getByText(/画像草稿已保存/)).toBeVisible();
+  await expect(page.getByText(/本步草稿已保存/)).toBeVisible();
   await page.getByRole('button', { name: '退出当前设备', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => localStorage.getItem('yance_token'))).toBeNull();
   expect(logoutRequests).toBe(0);
 });
+
+// Independent synthetic source per suite; production rate limits remain unchanged.
+test.use({extraHTTPHeaders: {'X-Forwarded-For': '127.0.0.63'}});

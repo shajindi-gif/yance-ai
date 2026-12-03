@@ -10,15 +10,21 @@ RUN python -m venv /opt/venv && /opt/venv/bin/pip install --upgrade pip && \
 FROM python:3.12-slim AS runtime
 
 ENV PATH="/opt/venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# ACC-12: fail closed. A container started without an explicit APP_ENV runs the
+# production validators and refuses default secrets instead of silently
+# behaving as development. Local compose and CI set APP_ENV explicitly.
+ENV APP_ENV=production
 
 # The runtime uses /opt/venv. Remove the base image's unused pip and its
 # stale vendored libraries; the builder retains its own package manager.
 RUN /usr/local/bin/python -m pip uninstall --yes pip
 
 # WeasyPrint system dependencies, Chinese fonts and local OCR runtime.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     libpango-1.0-0 libharfbuzz0b libpangoft2-1.0-0 \
     libffi8 libgdk-pixbuf-2.0-0 shared-mime-info \
+    zlib1g \
     fonts-noto-cjk tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
@@ -30,6 +36,9 @@ COPY alembic ./alembic
 COPY app ./app
 COPY scripts ./scripts
 COPY evals ./evals
+COPY config/qualifications ./config/qualifications
+COPY config/rd_ledger ./config/rd_ledger
+COPY config/benefit_triggers ./config/benefit_triggers
 # pip's own vendored dependency tree is independent of application constraints.
 # Serving containers do not install packages; remove both copies and bundled
 # bootstrap wheels after the virtual environment has been assembled.
