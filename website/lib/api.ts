@@ -2115,7 +2115,11 @@ class ApiClient {
 
   async getApplicationOutcome(applicationId: string, signal?: AbortSignal) {
     try {
-      return await this.request<OutcomeBoard>(`/applications/${encodeURIComponent(applicationId)}/outcome`, {signal, cache:"no-store"});
+      const board = await this.request<OutcomeBoard>(`/applications/${encodeURIComponent(applicationId)}/outcome`, {signal, cache:"no-store"});
+      if (!Array.isArray(board?.history) || !Array.isArray(board?.documents)) {
+        throw new Error("暂时无法读取申报结果，请重试。");
+      }
+      return board;
     } catch (error) {
       if (error instanceof Error && ["申报结果尚未开放", "Not Found"].includes(error.message)) return null;
       throw error;
@@ -2136,7 +2140,11 @@ class ApiClient {
 
   async getRDStatement(applicationId: string): Promise<RDStatementBoard | null> {
     try {
-      return await this.request<RDStatementBoard>(`/applications/${applicationId}/rd-statement`);
+      const board = await this.request<RDStatementBoard>(`/applications/${encodeURIComponent(applicationId)}/rd-statement`);
+      if (!Array.isArray(board?.projects)) {
+        throw new Error("暂时无法读取研发工作稿，请重试。");
+      }
+      return board;
     } catch (error) {
       if (error instanceof Error && ["研发工作稿尚未开放", "Not Found"].includes(error.message)) return null;
       throw error;

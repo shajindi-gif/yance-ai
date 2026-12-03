@@ -65,8 +65,8 @@ test('district evidence survives saving and refreshing a company profile', async
   await page.addInitScript((value) => localStorage.setItem('yance_token', value), token);
   await page.goto(`/companies/${company.id}`);
   await page.getByLabel('区县', { exact: true }).fill('浦东新区');
-  await page.getByRole('button', { name: '保存草稿', exact: true }).click();
-  await expect(page.getByText(/画像草稿已保存/)).toBeVisible();
+  await page.getByRole('button', { name: '保存本步', exact: true }).click();
+  await expect(page.getByText(/本步草稿已保存/)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('区县', { exact: true })).toHaveValue('浦东新区');
 });

@@ -13,7 +13,7 @@
 .steps p, .facts p, .bounds { color: var(--muted); font-size: 14px; line-height: 1.85; }
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 28px; }
 .facts h3 { font-size: 16px; font-weight: 550; margin-bottom: 8px; }
-.facts a { color: var(--teal); }
+.facts a { color: var(--teal); text-decoration: underline; text-underline-offset: 0.15em; }
 .bounds { margin: 8px 0 28px; padding-left: 18px; }
 .faq { max-width: 860px; }
 .status { color: var(--teal); font-size: 12px; letter-spacing: .04em; }
