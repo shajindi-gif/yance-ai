@@ -1,5 +1,8 @@
 # Customer-authorized agency access.
 from app.models.agency import AgencyDelegation  # noqa: F401
+
+# Private outcome revisions for applications.
+from app.models.application_outcome import ApplicationOutcome  # noqa: F401
 from app.models.models import (  # noqa: F401
     AgentRun,
     AnalyticsEvent,

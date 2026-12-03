@@ -2866,28 +2866,6 @@
         "title": "ConfirmationInput",
         "type": "object"
       },
-      "ConsentInput": {
-        "additionalProperties": false,
-        "properties": {
-          "confirmed": {
-            "const": true,
-            "title": "Confirmed",
-            "type": "boolean"
-          },
-          "days": {
-            "maximum": 90.0,
-            "minimum": 7.0,
-            "title": "Days",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "days",
-          "confirmed"
-        ],
-        "title": "ConsentInput",
-        "type": "object"
-      },
       "ConsultantAsk": {
         "properties": {
           "company_id": {
@@ -5523,6 +5501,104 @@
         "title": "OrderOut",
         "type": "object"
       },
+      "OutcomeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "change_reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Reason"
+          },
+          "decided_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided On"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "policy_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version Id"
+          },
+          "proof_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof Id"
+          },
+          "result": {
+            "enum": [
+              "pending",
+              "approved",
+              "not_approved"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "policy_version_id",
+          "result"
+        ],
+        "title": "OutcomeInput",
+        "type": "object"
+      },
       "PasswordResetConfirm": {
         "properties": {
           "code": {
@@ -7314,6 +7390,21 @@
         "title": "RetentionUpdate",
         "type": "object"
       },
+      "ReviewInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_against_proof": {
+            "const": true,
+            "title": "Confirmed Against Proof",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmed_against_proof"
+        ],
+        "title": "ReviewInput",
+        "type": "object"
+      },
       "RevisionCreate": {
         "properties": {
           "deliverable_id": {
@@ -8080,6 +8171,48 @@
         ],
         "title": "VerificationInput",
         "type": "object"
+      },
+      "app__api__routes__application_outcomes__ConsentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "allowed"
+        ],
+        "title": "ConsentInput",
+        "type": "object"
+      },
+      "app__api__routes__park_aggregates__ConsentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "days": {
+            "maximum": 90.0,
+            "minimum": 7.0,
+            "title": "Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "confirmed"
+        ],
+        "title": "ConsentInput",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -8163,6 +8296,130 @@
         "summary": "Configure Annual Offer",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/application-outcomes/rebuild": {
+      "post": {
+        "operationId": "rebuild_api_v1_admin_application_outcomes_rebuild_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rebuild",
+        "tags": [
+          "application-outcomes"
+        ]
+      }
+    },
+    "/api/v1/admin/application-outcomes/{outcome_id}/review": {
+      "post": {
+        "operationId": "review_api_v1_admin_application_outcomes__outcome_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "outcome_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Outcome Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Review",
+        "tags": [
+          "application-outcomes"
         ]
       }
     },
@@ -11586,6 +11843,210 @@
         "summary": "Create Milestone",
         "tags": [
           "funding-os"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/outcome": {
+      "get": {
+        "operationId": "read_api_v1_applications__application_id__outcome_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "application-outcomes"
+        ]
+      },
+      "put": {
+        "operationId": "save_api_v1_applications__application_id__outcome_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Save",
+        "tags": [
+          "application-outcomes"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/outcome/evaluation-consent": {
+      "put": {
+        "operationId": "evaluation_consent_api_v1_applications__application_id__outcome_evaluation_consent_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__api__routes__application_outcomes__ConsentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Evaluation Consent",
+        "tags": [
+          "application-outcomes"
         ]
       }
     },
@@ -19580,7 +20041,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConsentInput"
+                "$ref": "#/components/schemas/app__api__routes__park_aggregates__ConsentInput"
               }
             }
           },

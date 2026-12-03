@@ -1,5 +1,6 @@
 "use client";
 
+import ApplicationOutcomePanel from "@/components/workspace/ApplicationOutcomePanel";
 import RDStatementPanel from "@/components/workspace/RDStatementPanel";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -182,6 +183,8 @@ export default function ApplicationWorkspacePage() {
 
         {tab === "matrix" ? <EvidenceMatrix matrix={application.evidence_matrix} busy={saving} canWrite={canWriteArtifacts} onCollect={() => perform(async () => { await api.createEvidenceTasks(applicationId); setTab("requirements"); }, "创建补证待办失败")} /> : null}
         {tab === "overview" ? <div className={flow.gridTwo}><section className={content.card}><h2>项目概览</h2><dl className={flow.definitionList}><div><dt>企业</dt><dd>{application.company_name}</dd></div><div><dt>状态</dt><dd>{STATUS_LABELS[application.status] || application.status}</dd></div><div><dt>截止日期</dt><dd>{application.due_at ? new Date(application.due_at).toLocaleDateString("zh-CN") : "尚未设置"}</dd></div><div><dt>复核状态</dt><dd>{application.review_status}</dd></div><div><dt>资料关联</dt><dd>{application.documents.length} 份</dd></div><div><dt>工作稿版本</dt><dd>{latestArtifact ? `v${latestArtifact.version}` : "尚未生成"}</dd></div></dl></section><section className={content.card}><h2>复核准备情况</h2><Badge tone={application.readiness.can_submit_for_review ? "success" : "warning"}>{application.readiness.can_submit_for_review ? "可提交复核" : "仍有阻塞项"}</Badge><div className={flow.gapList}>{application.readiness.blockers.length ? application.readiness.blockers.map((item) => <span key={item}>• {item}</span>) : <span>资格与硬门槛检查已通过。</span>}</div></section></div> : null}
+
+        {tab === "overview" && canReview ? <ApplicationOutcomePanel key={applicationId} applicationId={applicationId} /> : null}
 
         {tab === "requirements" ? <section className={content.card}><h2>补证与材料清单</h2><p className={content.cardIntro}>政策来源清单保留条款证据；关键词候选项会继续标注为未核验。</p>{application.requirements.length === 0 ? <p className={content.cardIntro}>暂无材料要求。</p> : application.requirements.map((item) => <div className={flow.requirement} key={item.id}><div><strong>{item.title}</strong><p>{item.description || "无说明"}</p><div className={flow.inlineMeta}>{item.is_hard_gate ? <Badge tone="warning">硬门槛</Badge> : null}<Badge tone={item.source.policy_version_id ? "success" : "neutral"}>{item.source.policy_version_id ? "政策原文" : "候选项"}</Badge></div></div><select aria-label={`更新 ${item.title} 的状态`} value={item.status} onChange={(event) => updateRequirement(item.id, event.target.value)} disabled={!canEdit || saving}>{REQUIREMENT_STATUS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>)}</section> : null}
 

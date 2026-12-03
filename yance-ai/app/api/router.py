@@ -6,6 +6,7 @@ from app.api.routes import (
     agency_delegation,
     agents,
     analytics,
+    application_outcomes,
     auth,
     billing,
     commerce,
@@ -54,6 +55,7 @@ api_router.include_router(documents.router)
 api_router.include_router(enterprise.router)
 api_router.include_router(policies.router)
 api_router.include_router(workflow.router)
+api_router.include_router(application_outcomes.router)
 api_router.include_router(commerce.router)
 api_router.include_router(payments.router)
 api_router.include_router(payments.bank_router)

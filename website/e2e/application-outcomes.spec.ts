@@ -1,0 +1,44 @@
+import {expect, test} from '@playwright/test';
+
+const token = process.env.YANCE_E11_CUSTOMER_TOKEN ?? '';
+const application = process.env.YANCE_E11_APPLICATION ?? '';
+const today = process.env.YANCE_E11_DATE ?? '';
+
+test('registers a private outcome, reviews its history and revokes evaluation consent', async ({page, baseURL}) => {
+  test.skip(!token || !application || !today, 'Requires isolated E11 data');
+  const origin = new URL(baseURL ?? 'http://127.0.0.1:3000');
+  expect(['127.0.0.1', 'localhost']).toContain(origin.hostname);
+  await page.route('**/*', route => new URL(route.request().url()).origin === origin.origin ? route.continue() : route.abort());
+  await page.addInitScript(value => localStorage.setItem('yance_token', value), token);
+  await page.setViewportSize({width:390, height:900});
+  await page.goto(`/applications/${application}`);
+  await page.getByRole('tab', {name:'项目概览'}).click();
+  const outcome = page.getByRole('region', {name:'申报结果'});
+  await outcome.getByLabel('主管部门结果').selectOption('approved');
+  await outcome.getByLabel('结果日期').fill(today);
+  await outcome.getByLabel('企业结果证明（选填）').selectOption({label:'合成归属证明.pdf'});
+  await outcome.getByLabel('企业私有备注（选填）').fill('合成企业内部记录');
+  await outcome.getByRole('button', {name:'保存申报结果'}).click();
+  await expect(outcome.getByText('当前版本 v1 · 已获批')).toBeVisible();
+  await expect(outcome.getByText('已确认到账 暂无有效凭证')).toBeVisible();
+  await outcome.getByLabel('更正原因').fill('合成补记获批金额');
+  await outcome.getByLabel('获批金额（元，选填）').fill('100.20');
+  await outcome.getByRole('button', {name:'保存为新版本'}).click();
+  await expect(outcome.getByText('当前版本 v2 · 已获批')).toBeVisible();
+  const consent = outcome.getByRole('region', {name:'评测授权'});
+  await expect(consent.getByText('当前未授权评测')).toBeVisible();
+  const allow = consent.getByRole('button', {name:'授权脱敏评测'});
+  await expect(allow).toBeDisabled();
+  await consent.getByRole('checkbox').check();
+  await allow.click();
+  await expect(consent.getByText('已授权，等待复核')).toBeVisible();
+  await consent.getByRole('button', {name:'撤回评测授权'}).click();
+  await expect(outcome.getByText('已撤回评测授权')).toBeVisible();
+  await page.reload();
+  await page.getByRole('tab', {name:'项目概览'}).click();
+  await expect(outcome.getByText('当前版本 v2 · 已获批')).toBeVisible();
+  await expect(consent.getByText('当前未授权评测')).toBeVisible();
+  await outcome.getByText('结果版本', {exact:true}).click();
+  await expect(outcome.getByText(/v1 · 已获批/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

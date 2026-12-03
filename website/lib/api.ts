@@ -15,6 +15,24 @@ export interface WorkspaceHome {
   conversations: {id: string; title: string; status: string}[];
   next_action: {title: string; href: string};
 }
+export type OutcomeResult = "pending" | "approved" | "not_approved";
+export interface OutcomeRecord {
+  id: string; revision: number; result: OutcomeResult; decided_on: string | null;
+  amount: string | null; note: string | null; proof_id: string | null;
+  proof_available: boolean; evaluation_allowed: boolean; evaluation_reviewed: boolean;
+}
+export interface OutcomeBoard {
+  can_record: boolean; policy_version_id: string | null; current: OutcomeRecord | null;
+  documents: {id: string; name: string}[];
+  history: {revision: number; result: OutcomeResult; decided_on: string | null; change_reason: string | null}[];
+  confirmed_received_amount: string | null;
+}
+export interface OutcomeInput {
+  expected_revision: number; policy_version_id: string | null; result: OutcomeResult;
+  decided_on: string | null; amount: string | null; proof_id: string | null;
+  note: string | null; change_reason: string | null;
+}
+
 export interface ParkAggregateContext {
   can_manage: boolean;
   parks: {id: string; name: string}[];
@@ -2092,6 +2110,27 @@ class ApiClient {
   async editApplicationArtifact(applicationId: string, artifactId: string, executiveSummary: string): Promise<ApplicationArtifact> {
     return this.request(`/applications/${encodeURIComponent(applicationId)}/artifacts/${encodeURIComponent(artifactId)}/edit`, {
       method: 'POST', body: JSON.stringify({ executive_summary: executiveSummary }),
+    });
+  }
+
+  async getApplicationOutcome(applicationId: string, signal?: AbortSignal) {
+    try {
+      return await this.request<OutcomeBoard>(`/applications/${encodeURIComponent(applicationId)}/outcome`, {signal, cache:"no-store"});
+    } catch (error) {
+      if (error instanceof Error && ["申报结果尚未开放", "Not Found"].includes(error.message)) return null;
+      throw error;
+    }
+  }
+
+  async saveApplicationOutcome(applicationId: string, data: OutcomeInput) {
+    return this.request<OutcomeRecord>(`/applications/${encodeURIComponent(applicationId)}/outcome`, {
+      method:"PUT", body:JSON.stringify(data),
+    });
+  }
+
+  async outcomeEvaluationConsent(applicationId: string, revision: number, allowed: boolean) {
+    return this.request<OutcomeRecord>(`/applications/${encodeURIComponent(applicationId)}/outcome/evaluation-consent`, {
+      method:"PUT", body:JSON.stringify({revision, allowed}),
     });
   }
 
