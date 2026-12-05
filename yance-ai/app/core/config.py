@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     app_name: str = "yance.ai API"
     app_env: Literal["development", "test", "eval", "staging", "production"] = "development"
     app_version: str = "0.1.0"
+    b1_material_pack_manifest: str = ""
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:3000"

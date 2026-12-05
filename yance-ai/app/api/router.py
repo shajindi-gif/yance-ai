@@ -18,6 +18,7 @@ from app.api.routes import (
     funding_os,
     funding_pipeline,
     ip_register,
+    material_pack,
     park_aggregates,
     payments,
     policies,
@@ -49,6 +50,7 @@ api_router.include_router(park_aggregates.router)
 api_router.include_router(companies.router)
 api_router.include_router(rd_ledger.router)
 api_router.include_router(rd_statement.router)
+api_router.include_router(material_pack.router)
 api_router.include_router(ip_register.router)
 api_router.include_router(qualification_evidence.router)
 api_router.include_router(documents.router)

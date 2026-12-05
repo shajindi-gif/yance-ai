@@ -46,6 +46,7 @@ from app.schemas.schemas import (
 from app.services.agents.harness import AgentHarness
 from app.services.analytics.events import record_event
 from app.services.applications.artifacts import RD_STATEMENT_KIND, render_artifact
+from app.services.applications.material_pack import FLAG as MATERIAL_PACK_FLAG
 from app.services.applications.workspace import (
     artifact_source_state,
     create_artifact,
@@ -54,6 +55,7 @@ from app.services.applications.workspace import (
     workspace_records,
 )
 from app.services.billing.usage import QuotaExceeded, consume_usage
+from app.services.enterprise.flags import effective_flags
 from app.services.policies.visibility import visible_policy_clause
 
 router = APIRouter(tags=["policy-scan", "opportunity", "application"])
@@ -740,6 +742,9 @@ def get_application(
             for item in activities
         ],
         "readiness": readiness(records),
+        "material_pack_enabled": principal.auth_kind != "api_key" and bool(
+            effective_flags(db, principal.tenant_id).get(MATERIAL_PACK_FLAG)
+        ),
         "evidence_matrix": evidence_matrix(records),
         "evidence": [
             {

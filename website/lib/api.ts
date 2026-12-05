@@ -934,7 +934,24 @@ export interface EvidenceMatrix {
   }>;
 }
 
+export interface MaterialPackPreview {
+  batch: {
+    title: string;
+    source_url: string;
+    deadline: string;
+  } | null;
+  materials: {
+    id: string;
+    name: string;
+    quote: string;
+    required: boolean;
+    template: 'rd_statement' | null;
+  }[];
+  blockers: string[];
+}
+
 export interface ApplicationDetail extends ApplicationSummary {
+  material_pack_enabled?: boolean;
   evidence_matrix?: EvidenceMatrix;
   company_name: string;
   opportunity: Opportunity | null;
@@ -2136,6 +2153,10 @@ class ApiClient {
     return this.request<OutcomeRecord>(`/applications/${encodeURIComponent(applicationId)}/outcome/evaluation-consent`, {
       method:"PUT", body:JSON.stringify({revision, allowed}),
     });
+  }
+
+  async getMaterialPack(applicationId: string, signal: AbortSignal): Promise<MaterialPackPreview> {
+    return this.request(`/applications/${encodeURIComponent(applicationId)}/material-pack`, {signal, cache: 'no-store'});
   }
 
   async getRDStatement(applicationId: string): Promise<RDStatementBoard | null> {
