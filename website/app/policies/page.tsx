@@ -128,7 +128,9 @@ export default function PoliciesPage() {
                   <div className={pageStyles.layout5}>
                     <div className={pageStyles.section8}>
                       {p.issuing_authority}
-                      {p.deadline && <span className={pageStyles.label3}>截止：{new Date(p.deadline).toLocaleDateString('zh-CN')}</span>}
+                      <span className={pageStyles.label3}>
+                        {p.deadline ? `截止：${new Date(p.deadline).toLocaleDateString('zh-CN')}` : '申报期未注明'}
+                      </span>
                     </div>
                     <Link href="/login?register=1" className={pageStyles.link}>
                       注册查看匹配度 →

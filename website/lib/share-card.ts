@@ -268,7 +268,7 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, model: ShareCardMod
     const meta = [
       item.sameRegion ? '同城/同省' : null,
       item.authority,
-      item.deadline ? `截止 ${item.deadline}` : '截止待核实',
+      item.deadline ? `截止 ${item.deadline}` : '申报期未注明',
     ]
       .filter(Boolean)
       .join(' · ');

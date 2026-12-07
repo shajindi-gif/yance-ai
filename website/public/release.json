@@ -1,5 +1,5 @@
 {
-  "release": "website-20261125-next1646",
+  "release": "b1-20261207",
   "scope": "website-and-backend",
   "compatibility": "legacy-workspace-supported",
   "backendUpgradeIncluded": true

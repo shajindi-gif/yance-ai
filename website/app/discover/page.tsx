@@ -45,6 +45,7 @@ function fundingLabel(policy: Policy): string | null {
 
 export default function DiscoverPage() {
   const [policies, setPolicies] = useState<Policy[]>([]);
+  const [loadedAt, setLoadedAt] = useState(0);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,6 +60,7 @@ export default function DiscoverPage() {
     setError("");
     try {
       const [all, comps] = await Promise.all([api.getPolicies(), api.getCompanies()]);
+      setLoadedAt(Date.now());
       setPolicies(all);
       setCompanies(comps);
     } catch (loadError) {
@@ -87,8 +89,11 @@ export default function DiscoverPage() {
 
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
+    const deadlineOf = (policy: Policy) => Date.parse(policy.deadline ?? "") || Infinity;
+    const publishedOf = (policy: Policy) => Date.parse(policy.published_at ?? "") || 0;
     return policies
       .filter((policy) => policy.status === "published")
+      .filter((policy) => deadlineOf(policy) >= loadedAt)
       .filter((policy) => (levelFilter ? policy.level === levelFilter : true))
       .filter((policy) => (cityFilter ? policy.city === cityFilter : true))
       .filter((policy) => (fundingFilter ? policy.funding_type === fundingFilter : true))
@@ -99,11 +104,8 @@ export default function DiscoverPage() {
               .some((field) => String(field).toLowerCase().includes(text))
           : true,
       )
-      .sort((a, b) => {
-        const deadlineOf = (p: Policy) => (p.deadline ? new Date(p.deadline).getTime() : Infinity);
-        return deadlineOf(a) - deadlineOf(b);
-      });
-  }, [policies, query, levelFilter, cityFilter, fundingFilter]);
+      .sort((a, b) => deadlineOf(a) - deadlineOf(b) || publishedOf(b) - publishedOf(a));
+  }, [policies, loadedAt, query, levelFilter, cityFilter, fundingFilter]);
 
   const runScan = async () => {
     const company = companies[0];
@@ -186,8 +188,8 @@ export default function DiscoverPage() {
         <div className={content.stack}>
           {visible.map((policy) => {
             const amount = fundingLabel(policy);
-            const deadline = policy.deadline ? new Date(policy.deadline) : null;
-            const daysLeft = deadline ? Math.ceil((deadline.getTime() - Date.now()) / 86400000) : null;
+            const deadline = Date.parse(policy.deadline ?? "");
+            const daysLeft = Number.isFinite(deadline) ? Math.ceil((deadline - loadedAt) / 86400000) : null;
             return (
               <article key={policy.id} className={content.card}>
                 <div className={[content.rowBetween, pageStyles.section3].filter(Boolean).join(' ')} >
@@ -218,7 +220,7 @@ export default function DiscoverPage() {
                           {daysLeft < 0 ? "本轮已截止" : `剩 ${daysLeft} 天`}
                         </Badge>
                       </div>
-                    ) : null}
+                    ) : <Badge tone="neutral">申报期未注明</Badge>}
                   </div>
                 </div>
                 <div className={[content.actionRow, pageStyles.section10].filter(Boolean).join(' ')} >
