@@ -53,6 +53,7 @@ export default function MaterialPackPanel({applicationId}: {applicationId: strin
   }
 
   const artifact = board?.artifact;
+  const pendingOrderId = board?.pending_order_id;
   const clear = artifact?.current && !artifact.content.blockers.length && !artifact.content.conflicts.length;
   return <section className={styles.card} aria-labelledby="material-pack-title">
     <div className={styles.stack}>
@@ -75,6 +76,12 @@ export default function MaterialPackPanel({applicationId}: {applicationId: strin
         <p>{item.template ? "已识别对应工作稿模板" : "模板待核验"}</p>
       </details>)}
       {board && !board.entitled && <p>当前项目暂无材料包权益，可先核对上方篇目和原文。</p>}
+      {pendingOrderId && <div>
+        <p>此项目已有一笔待付款订单。可在结账页查看当前状态及可用操作。</p>
+        <Button onClick={() => router.push(`/checkout?order=${encodeURIComponent(pendingOrderId)}`)}>
+          查看待付款订单
+        </Button>
+      </div>}
       {board?.quote && preview?.batch && <div>
         <p>当前企业项目材料包 · ¥{Number(board.quote.amount).toFixed(2)}</p>
         <Button disabled={busy} onClick={() => void run(async () => {

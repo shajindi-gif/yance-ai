@@ -3,6 +3,8 @@
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
+from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 from test_qualification_checkup import _enable, _register
@@ -160,7 +162,13 @@ def test_pack_uses_confirmed_facts_and_requires_current_signature_and_project_en
         assert client.post(sign_url, headers=owner, json={
             "confirmed": True, "checksum_sha256": current["checksum_sha256"],
         }).status_code == 200
-        assert client.get(download, headers=owner).content.startswith(b"PK")
+        exported = client.get(download, headers=owner)
+        assert exported.status_code == 200
+        with ZipFile(BytesIO(exported.content)) as docx:
+            document = docx.read("word/document.xml").decode()
+        assert "1200000" in document
+        assert "9990000" not in document
+        assert "申报须提交研发项目说明。" in document
         assert client.get(download, headers=outsider).status_code == 404
         legacy = f"/api/v1/applications/{application.id}/artifacts/{current['id']}/download"
         assert client.get(legacy, headers=owner).status_code == 404
@@ -174,13 +182,23 @@ def test_b1_order_pins_manifest_and_settlement_grants_only_project_entitlement(m
 
     from sqlalchemy import select
 
-    from app.models.models import Entitlement, Order, Payment
+    from app.models.models import (
+        Entitlement,
+        FeatureFlag,
+        Order,
+        Payment,
+        Refund,
+        TenantFeatureFlag,
+    )
+    from app.services.payments.refunds import complete_refund
     from app.services.payments.settlement import settle_payment
 
     with TestClient(app) as client, SessionLocal() as db:
         owner, company = _register(client)
         outsider, foreign = _register(client)
-        application, _, policy = statement_fixture(db, company)
+        application, project, policy = statement_fixture(db, company)
+        from test_rd_statement import statement_document
+        statement_document(db, application, "2025年度营业收入：120万元", 1200000)
         manifest_path = tmp_path / "reviewed.json"
         approved_batch_fixture(db, application, policy, manifest_path)
         monkeypatch.setattr(settings, "b1_material_pack_manifest", str(manifest_path))
@@ -199,6 +217,10 @@ def test_b1_order_pins_manifest_and_settlement_grants_only_project_entitlement(m
         response = client.post(order_path, headers=owner, json=payload)
         assert response.status_code == 201, response.text
         body = response.json()
+        pending = client.get(draft, headers=owner).json()
+        assert pending["pending_order_id"] == body["id"]
+        assert pending["quote"] is None
+        assert client.get(draft, headers=outsider).status_code == 404
         checkout = client.get(f"{order_path}/{body['id']}/checkout", headers=owner).json()
         assert checkout["order"]["resource_type"] == "b1_material_pack"
         assert checkout["can_continue"] is True
@@ -222,3 +244,31 @@ def test_b1_order_pins_manifest_and_settlement_grants_only_project_entitlement(m
         manifest_path.write_text(json.dumps({**manifest_data, "materials": {}}))
         assert client.get(draft, headers=owner).json()["entitled"] is False
         assert client.get(f"{order_path}/{body['id']}/checkout", headers=outsider).status_code == 404
+        manifest_path.write_text(json.dumps(manifest_data))
+        generated = client.post(base, headers=owner, json={"project_id": str(project.id)})
+        assert generated.status_code == 200, generated.text
+        artifact = generated.json()
+        sign = client.post(f"{base}/{artifact['id']}/sign", headers=owner, json={
+            "confirmed": True, "checksum_sha256": artifact["checksum_sha256"],
+        })
+        assert sign.status_code == 200, sign.text
+        download = f"{base}/{artifact['id']}/download"
+        flag = db.scalar(select(TenantFeatureFlag).join(FeatureFlag).where(
+            TenantFeatureFlag.tenant_id == order.tenant_id, FeatureFlag.key == "b1_high_tech_material_pack",
+        ))
+        flag.enabled = False
+        db.commit()
+        assert client.get(download, headers=owner).status_code == 200
+        refund = Refund(tenant_id=order.tenant_id, order_id=order.id, payment_id=payment.id,
+                        provider=payment.provider, idempotency_key=str(uuid4()),
+                        provider_refund_no=f"synthetic-{uuid4().hex}", reason="合成退款验收",
+                        amount=order.amount, currency=order.currency)
+        db.add(refund)
+        db.commit()
+        receipt = dict(provider_id="synthetic-refund-confirmed", amount=order.amount,
+                       currency=order.currency, payload=b"synthetic-refund")
+        complete_refund(db, refund, **receipt)
+        complete_refund(db, refund, **receipt)
+        assert order.status == "refunded"
+        assert entitlement.status == "revoked"
+        assert client.get(download, headers=owner).status_code == 404

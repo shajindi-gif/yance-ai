@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import Principal, get_principal, require_roles
 from app.api.routes.rd_statement import EDITABLE, REVIEWERS, WRITERS
 from app.core.db import get_db
-from app.models.models import Application, ApplicationArtifact, Product, RDProject, UserRole
+from app.models.models import Application, ApplicationArtifact, Order, Product, RDProject, UserRole
 from app.services.applications import material_pack, rd_statement
 from app.services.applications.artifacts import MATERIAL_PACK_KIND, render_docx
 from app.services.enterprise.audit import record_audit
@@ -94,7 +94,17 @@ def read_draft(application_id: UUID, principal: Principal = Depends(get_principa
     projects = db.scalars(rd_statement.project_options(application).order_by(RDProject.name, RDProject.id).limit(200)).all() if entitled else []
     editable = application.status in EDITABLE and bool(effective_flags(db, principal.tenant_id).get(material_pack.FLAG))
     quote = None
-    if (not entitled and editable and principal.role in {UserRole.owner, UserRole.admin}
+    pending_order_id = None
+    can_purchase = principal.role in {UserRole.owner, UserRole.admin}
+    if not entitled and can_purchase:
+        pending_order_id = db.scalar(select(Order.id).where(
+            Order.tenant_id == application.tenant_id,
+            Order.resource_id == application.id,
+            Order.resource_type == material_pack.RESOURCE_TYPE,
+            Order.product_code == material_pack.SKU,
+            Order.status.in_(("created", "pending")),
+        ).order_by(Order.created_at.desc(), Order.id).limit(1))
+    if (not entitled and not pending_order_id and editable and can_purchase
             and material_pack.sales_enabled(db, principal.tenant_id)
             and material_pack.approved_checkout_hash(db, application, now=now)):
         product = db.scalar(select(Product).where(Product.code == material_pack.SKU, Product.active.is_(True)))
@@ -104,7 +114,8 @@ def read_draft(application_id: UUID, principal: Principal = Depends(get_principa
                 quote = {"amount": str(amount), "currency": "CNY", "company": application.company_id}
 
     return {
-        "quote": quote, "entitled": entitled, "can_generate": entitled and editable and principal.role in WRITERS,
+        "quote": quote, "pending_order_id": pending_order_id,
+        "entitled": entitled, "can_generate": entitled and editable and principal.role in WRITERS,
         "can_sign": entitled and editable and principal.role in REVIEWERS,
         "projects": [{"id": str(project.id), "name": project.name} for project in projects],
         "artifact": _out(draft, current=material_pack.is_current(db, application, draft, now=now)) if draft else None,

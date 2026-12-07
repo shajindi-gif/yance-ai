@@ -949,6 +949,7 @@ export interface MaterialPackArtifact {
 
 export interface MaterialPackDraftBoard {
   quote: {amount: string; currency: string} | null;
+  pending_order_id: string | null;
   entitled: boolean;
   can_generate: boolean;
   can_sign: boolean;
