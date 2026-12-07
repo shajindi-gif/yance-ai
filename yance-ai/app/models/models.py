@@ -952,6 +952,7 @@ class Order(Base, TimestampMixin, TenantOwnedMixin):
     report_deliverable_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("deliverables.id", ondelete="RESTRICT", use_alter=True, name="fk_orders_report_deliverable")
     )
+    material_pack_manifest_sha256: Mapped[str | None] = mapped_column(String(64))
     subscription_price_version_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("price_versions.id", name="fk_orders_subscription_price", ondelete="RESTRICT")
     )

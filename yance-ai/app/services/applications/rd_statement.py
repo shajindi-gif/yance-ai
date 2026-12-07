@@ -62,7 +62,7 @@ def _plain_value(value):
     return format(value.normalize(), "f") if isinstance(value, Decimal) else str(value)
 
 
-def _document_input(db, application, records):
+def confirmed_document_input(db, application, records):
     linked = {link.document_id for link in records["links"] if link.status == "linked"}
     docs = {doc.id: doc for doc in records["documents"] if doc.id in linked
             and doc.company_id == application.company_id}
@@ -134,10 +134,18 @@ def _evidence(records):
         and version.content[item.quote_start:item.quote_end] == item.quote]
 
 
+def fact_conflicts(facts):
+    groups = defaultdict(list)
+    for fact in facts:
+        groups[(fact["metric"], fact["period"], fact["unit"])].append(fact)
+    return [{"metric": metric, "period": period, "sources": rows}
+                 for (metric, period, _), rows in groups.items() if len({row["value"] for row in rows}) > 1]
+
+
 def compute(db, application, project):
     records = workspace_records(db, application)
     company, profile = records["company"], records["profile"]
-    accepted, gaps = _document_input(db, application, records)
+    accepted, gaps = confirmed_document_input(db, application, records)
     evidence = _evidence(records)
     blockers = list(readiness(records)["blockers"]) + gaps
     if not profile:
@@ -150,11 +158,7 @@ def compute(db, application, project):
     if profile_date:
         accepted.append({"metric": "成立日期", "period": "企业存续", "unit": "日期", "value": profile_date,
                          "source": f"已发布企业画像 v{profile.version}", "profile_version_id": str(profile.id)})
-    groups = defaultdict(list)
-    for fact in accepted:
-        groups[(fact["metric"], fact["period"], fact["unit"])].append(fact)
-    conflicts = [{"metric": metric, "period": period, "sources": rows}
-                 for (metric, period, _), rows in groups.items() if len({row["value"] for row in rows}) > 1]
+    conflicts = fact_conflicts(accepted)
     statements = [
         {"title": "研发项目", "description": project.name, "status": "企业研发台账"},
         {"title": "项目开始日期", "description": project.started_on.isoformat(), "status": "企业研发台账"},

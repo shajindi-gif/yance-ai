@@ -51,6 +51,7 @@ function PaymentResult() {
   }, [id, outTradeNo, reference, retry]);
   const currentOrder = reference && resolvedReference === reference ? order : null;
   const paid = currentOrder?.status === 'paid';
+  const materialProject = currentOrder?.resource_type === "b1_material_pack" ? currentOrder.resource_id : null;
   const isAnnual = currentOrder?.resource_type === "company_subscription";
   const labels: Record<string,string> = {created:'等待付款确认',pending:'等待付款确认',expired:'付款时限已过',cancelled:'订单已取消',refunded:'订单已退款',failed:'付款未完成'};
   return <main className={pageStyles.section}>
@@ -59,12 +60,12 @@ function PaymentResult() {
       {error && <p role="alert">{error}</p>}
       {authenticated === null ? <p role="status">正在读取登录状态…</p> : !authenticated ? <p><Link href={`/login?next=${encodeURIComponent('/success?' + params.toString())}`}>登录后查看订单</Link></p> : <>
         {currentOrder && <p>订单号：{currentOrder.order_no} · ¥{Number(currentOrder.amount).toFixed(2)}</p>}
-        <p role="status">{paid ? (isAnnual ? '请前往账务页查看本企业的年付服务期限，或申请开票。' : '可以前往报告页获取本订单授权的交付物，并在发票页申请开票。') : '若已完成付款，请稍后刷新确认。返回此页本身不会更改订单或授予权益。'}</p>
+        <p role="status">{paid ? (isAnnual ? '请前往账务页查看本企业的年付服务期限，或申请开票。' : materialProject ? '材料包权益已生效，请回到申报项目生成工作稿。' : '可以前往报告页获取本订单授权的交付物，并在发票页申请开票。') : '若已完成付款，请稍后刷新确认。返回此页本身不会更改订单或授予权益。'}</p>
         {!paid && <button type="button" className="yc-btn-primary" disabled={loading} onClick={()=>setRetry(v=>v+1)}>{loading ? '正在核对…' : '刷新付款结果'}</button>}
       </>}
       <div className={pageStyles.layout}>
         <Link href="/orders">查看订单</Link>
-        {paid && <>{isAnnual ? <Link href="/billing">查看年付服务</Link> : <Link href="/reports">获取报告 →</Link>}<Link href="/billing">申请开票</Link></>}
+        {paid && <>{isAnnual ? <Link href="/billing">查看年付服务</Link> : materialProject ? <Link href={`/applications/${encodeURIComponent(materialProject)}`}>进入申报项目</Link> : <Link href="/reports">获取报告 →</Link>}<Link href="/billing">申请开票</Link></>}
       </div>
     </section>
   </main>;

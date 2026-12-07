@@ -12,6 +12,7 @@ from app.api.deps import Principal, get_principal, require_roles
 from app.core.config import settings
 from app.core.db import get_db
 from app.models.models import (
+    Application,
     Company,
     Deliverable,
     Entitlement,
@@ -33,6 +34,7 @@ from app.schemas.schemas import (
     PaymentCreate,
 )
 from app.services.analytics.events import record_event
+from app.services.applications import material_pack
 from app.services.commerce.availability import purchase_status
 from app.services.commerce.delivery import require_order_report
 from app.services.invoice.generator import generate_invoice_pdf
@@ -109,7 +111,8 @@ def create_order(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
     availability = purchase_status(product)
-    if not availability["purchase_available"]:
+    is_material_pack = product.code == material_pack.SKU and material_pack.sales_enabled(db, principal.tenant_id)
+    if not availability["purchase_available"] and not is_material_pack:
         raise HTTPException(
             status_code=409,
             detail={
@@ -119,7 +122,9 @@ def create_order(
         )
     if not payload.resource_id:
         raise HTTPException(status_code=400, detail="A product resource is required")
-    resource_model = Company if product.entitlement_type == "report" else Opportunity
+    resource_model = Application if is_material_pack else (
+        Company if product.entitlement_type == "report" else Opportunity
+    )
     resource = db.scalar(
         select(resource_model).where(
             resource_model.id == payload.resource_id,
@@ -128,8 +133,30 @@ def create_order(
     )
     if not resource:
         raise HTTPException(status_code=404, detail="Product resource not found")
+    now = datetime.now(UTC)
+    manifest_sha256 = None
+    if is_material_pack:
+        if principal.auth_kind == "api_key" or principal.role not in {UserRole.owner, UserRole.admin}:
+            raise HTTPException(403, "仅企业管理员可购买申报材料包")
+        manifest_sha256 = material_pack.approved_checkout_hash(db, resource, now=now)
+        if manifest_sha256 is None:
+            raise HTTPException(409, "请先核验当前批次和全部必需材料")
+        if material_pack.has_entitlement(db, resource, now=now):
+            raise HTTPException(409, "该项目的材料包权益已生效")
+        open_pack_order = db.scalar(select(Order.id).where(
+            Order.tenant_id == principal.tenant_id,
+            Order.resource_type == material_pack.RESOURCE_TYPE,
+            Order.resource_id == resource.id,
+            Order.status.in_(("created", "pending")),
+        ).limit(1))
+        if open_pack_order:
+            raise HTTPException(409, detail={"code": "open_order_exists",
+                "message": "该项目已有待付款订单，请从订单页继续。", "order_id": str(open_pack_order)})
+        amount = product.promotional_price if product.promotional_price is not None else product.price
+        if amount <= 0:
+            raise HTTPException(409, "材料包待设置正式价格")
     report = None
-    if product.entitlement_type == "report":
+    if product.entitlement_type == "report" and not is_material_pack:
         report = db.scalar(
             select(Deliverable).join(Task, Task.id == Deliverable.task_id).where(
                 Task.tenant_id == principal.tenant_id,
@@ -184,8 +211,9 @@ def create_order(
         if product.promotional_price is not None
         else product.price,
         currency="CNY",
-        resource_type=product.entitlement_type,
+        resource_type=material_pack.RESOURCE_TYPE if is_material_pack else product.entitlement_type,
         resource_id=payload.resource_id,
+        material_pack_manifest_sha256=manifest_sha256,
         report_deliverable_id=report.id if report else None,
         status="created",
         expires_at=datetime.now(UTC) + timedelta(minutes=settings.order_payment_ttl_minutes),
@@ -395,6 +423,11 @@ def checkout_state(
     if can_continue:
         try:
             require_order_report(db, order)
+            if order.resource_type == material_pack.RESOURCE_TYPE and (
+                principal.role not in {UserRole.owner, UserRole.admin}
+                or not material_pack.can_pay_order(db, order, now=datetime.now(UTC))
+            ):
+                raise HTTPException(409, "材料包批次、价格或开售状态需核对")
         except HTTPException as exc:
             can_continue = False
             reason = exc.detail.get("message") if isinstance(exc.detail, dict) else exc.detail

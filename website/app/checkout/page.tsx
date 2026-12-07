@@ -18,6 +18,7 @@ function CheckoutContent() {
   const [resumeBlocked, setResumeBlocked] = useState(false);
   const resumeSupported = useRef(false);
   const requestedCompany = searchParams.get('company') || '';
+  const [packApplication, setPackApplication] = useState("");
   const [product, setProduct] = useState<ProductCatalogItem | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string>('');
@@ -96,6 +97,7 @@ function CheckoutContent() {
       const p = products.find((item) => item.code === (state?.order.product_code ?? productCode)) ?? null;
       setResumeBlocked(!!resumeId && (!state || !state.can_continue || state.order.currency !== "CNY"));
       if (resumeId && !state) setError("当前后台尚不支持恢复付款，请到订单列表核对；不会另建订单。");
+      setPackApplication(state?.order.resource_type === "b1_material_pack" ? state.order.resource_id ?? "" : "");
       if (state) {
         const order = state.order;
         if (order.status === "paid") { router.replace(`/success?order=${order.id}`); return; }
@@ -132,7 +134,7 @@ function CheckoutContent() {
     setPaying(true);
     setError('');
     try {
-      if (product.purchase_available === false || product.code !== 'POLICY_REPORT' || product.entitlement_type !== 'report') {
+      if (!canPurchase) {
         throw new Error('该产品暂不在此开放购买，请核对交付范围与开通状态');
       }
       const signature = `${product.code}:${selectedCompany}`;
@@ -192,7 +194,8 @@ function CheckoutContent() {
 
   const price = resumeAmount ?? product.promotional_price ?? product.price;
   const presentation = productPresentation(product);
-  const canPurchase = !resumeBlocked && product.purchase_available !== false && product.code === 'POLICY_REPORT' && product.entitlement_type === 'report';
+  const canPurchase = !resumeBlocked && (Boolean(packApplication && resumeId) ||
+    (product.purchase_available !== false && product.code === 'POLICY_REPORT' && product.entitlement_type === 'report'));
 
   return (
     <div className={pageStyles.section4}>
@@ -208,7 +211,7 @@ function CheckoutContent() {
               <div>
                 <div className={pageStyles.section8}>{presentation.name}</div>
                 <div className={pageStyles.section9}>商品：{product.name} · {product.code}</div>
-                <p className={pageStyles.description2}>{presentation.boundary}</p>
+                <p className={pageStyles.description2}>{packApplication ? "交付与当前申报项目绑定，需企业复核后下载。" : presentation.boundary}</p>
               </div>
               <div className={pageStyles.section10}>
                 <div className={pageStyles.section11}>¥{price}</div>
@@ -216,7 +219,8 @@ function CheckoutContent() {
             </div>
 
             {/* Company selection */}
-            {companies.length > 0 && (
+            {packApplication && <p><a href={`/applications/${encodeURIComponent(packApplication)}`}>查看本单申报项目及材料范围</a></p>}
+            {!packApplication && companies.length > 0 && (
               <div className={pageStyles.section12}>
                 <label className={pageStyles.layout3}>选择企业</label>
                 <select
@@ -232,7 +236,7 @@ function CheckoutContent() {
               </div>
             )}
 
-            {companies.length === 0 && (
+            {!packApplication && companies.length === 0 && (
               <div role="status" className={pageStyles.section14}>
                 请先在工作区创建企业档案，再为该企业购买报告。<p><a href="/onboarding?next=%2Fcheckout%3Fproduct%3DPOLICY_REPORT">创建企业后返回购买 →</a></p>
               </div>

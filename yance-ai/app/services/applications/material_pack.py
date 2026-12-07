@@ -1,4 +1,4 @@
-"""Evidence-only preflight for the single approved high-tech pilot batch."""
+"""Evidence-pinned high-tech application material packages."""
 
 import hashlib
 from datetime import datetime
@@ -13,15 +13,36 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.models import (
     Application,
+    ApplicationArtifact,
     Company,
+    Entitlement,
     Opportunity,
+    Order,
     Policy,
     PolicyVersion,
+    Product,
+    RDProject,
     RequiredMaterial,
 )
 from app.models.policy_collection import PolicyApplicationWindow, PolicyAttachment
+from app.services.applications.artifacts import MATERIAL_PACK_KIND, content_checksum
+from app.services.applications.rd_statement import (
+    confirmed_document_input,
+    fact_conflicts,
+    project_options,
+)
+from app.services.applications.workspace import (
+    evidence_matrix,
+    readiness,
+    workspace_fingerprint,
+    workspace_records,
+)
+from app.services.enterprise.flags import effective_flags
 
 FLAG = "b1_high_tech_material_pack"
+RESOURCE_TYPE = "b1_material_pack"
+SKU = "APPLICATION_PLAN"
+METHOD = "b1-deterministic-v1"
 Hash = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Template = Literal["rd_statement"]
 
@@ -42,6 +63,7 @@ class BatchOut(BaseModel):
     window_id: UUID
     policy_version_id: UUID
     policy_sha256: str
+    manifest_sha256: str
     title: str
     source_url: str
     deadline: datetime
@@ -157,7 +179,131 @@ def preview(db: Session, application: Application, *, now: datetime) -> Material
         ))
     return MaterialPackPreview(
         batch=BatchOut(window_id=window.id, policy_version_id=version.id,
-                       policy_sha256=version.content_sha256, title=version.title,
+                       policy_sha256=version.content_sha256,
+                       manifest_sha256=content_checksum(manifest.model_dump(mode="json")), title=version.title,
                        source_url=source_url, deadline=window.end_date),
         materials=materials, blockers=list(dict.fromkeys(blockers)),
+    )
+
+
+def latest_artifact(db: Session, application: Application) -> ApplicationArtifact | None:
+    return db.scalar(select(ApplicationArtifact).where(
+        ApplicationArtifact.tenant_id == application.tenant_id,
+        ApplicationArtifact.application_id == application.id,
+        ApplicationArtifact.artifact_type == MATERIAL_PACK_KIND,
+    ).order_by(ApplicationArtifact.version.desc()).limit(1))
+
+
+def has_entitlement(db: Session, application: Application, *, now: datetime, fingerprint: str | None = None) -> bool:
+    manifest = _manifest()
+    if manifest is None:
+        return False
+    current_fingerprint = content_checksum(manifest.model_dump(mode="json"))
+    if fingerprint is not None and fingerprint != current_fingerprint:
+        return False
+    return db.scalar(
+        select(Entitlement.id)
+        .join(Order, Order.id == Entitlement.order_id)
+        .join(Product, Product.id == Entitlement.product_id)
+        .where(
+            Entitlement.tenant_id == application.tenant_id,
+            Entitlement.resource_type == RESOURCE_TYPE,
+            Entitlement.resource_id == application.id,
+            Entitlement.status == "active",
+            (Entitlement.starts_at.is_(None) | (Entitlement.starts_at <= now)),
+            (Entitlement.expires_at.is_(None) | (Entitlement.expires_at > now)),
+            Order.tenant_id == application.tenant_id,
+            Order.resource_type == RESOURCE_TYPE,
+            Order.resource_id == application.id,
+            Order.status == "paid",
+            Order.product_code == SKU,
+            Order.material_pack_manifest_sha256 == current_fingerprint,
+            Product.code == SKU,
+        ).limit(1)
+    ) is not None
+
+
+def assemble(db: Session, application: Application, project: RDProject, *, now: datetime):
+    source = preview(db, application, now=now)
+    if source.batch is None or not any(item.template == "rd_statement" for item in source.materials):
+        return None
+    records = workspace_records(db, application)
+    facts, document_issues = confirmed_document_input(db, application, records)
+    blockers = [*source.blockers, *readiness(records)["blockers"], *document_issues]
+    if not facts:
+        blockers.append("请确认至少一项带材料原文的企业事实")
+    matrix = evidence_matrix(records)
+    content = {
+        "schema_version": MATERIAL_PACK_KIND,
+        "title": "高企申报材料工作稿包",
+        "company_name": records["company"].name,
+        "executive_summary": "按已核验批次整理材料清单和研发项目说明。请核对企业事实及引用原文。",
+        "disclaimer": "工作稿由企业或其授权团队复核，企业负责材料的真实性，由企业自行申报。",
+        "batch": source.batch.model_dump(mode="json"),
+        "project": {"id": str(project.id), "name": project.name},
+        "criteria": [
+            {"name": row.get("fact_key"), "status": row.get("status"),
+             "policy_evidence": row["policy_evidence"]} for row in matrix["rows"]
+        ],
+        "requirements": [
+            {"title": item.name, "description": item.quote,
+             "status": "必需材料" if item.required else "清单材料"} for item in source.materials
+        ],
+        "evidence": [
+            {"source_title": item.name, "quote": item.quote, "source_url": source.batch.source_url,
+             "quote_start": item.quote_start, "quote_end": item.quote_end, "verified": True}
+            for item in source.materials
+        ],
+        "facts": facts,
+        "conflicts": fact_conflicts(facts),
+        "blockers": list(dict.fromkeys(blockers)),
+    }
+    return content, {
+        "method": METHOD,
+        "project_id": str(project.id),
+        "workspace_fingerprint": workspace_fingerprint(records),
+        "checksum_sha256": content_checksum(content),
+    }
+
+
+def is_current(db: Session, application: Application, artifact: ApplicationArtifact, *, now: datetime) -> bool:
+    project_id = artifact.source_snapshot_json.get("project_id")
+    if not project_id:
+        return False
+    project = db.scalar(project_options(application).where(RDProject.id == UUID(project_id)))
+    if project is None:
+        return False
+    current = assemble(db, application, project, now=now)
+    if current is None:
+        return False
+    _, snapshot = current
+    return snapshot == artifact.source_snapshot_json and (
+        artifact.checksum_sha256 == snapshot["checksum_sha256"] == content_checksum(artifact.content_json)
+    )
+
+
+def sales_enabled(db: Session, tenant_id: UUID) -> bool:
+    return settings.b1_material_pack_sales_enabled and bool(effective_flags(db, tenant_id).get(FLAG))
+
+
+def approved_checkout_hash(db: Session, application: Application, *, now: datetime) -> str | None:
+    if application.status not in {"draft", "preparing", "review", "revision_requested"}:
+        return None
+    source = preview(db, application, now=now)
+    if source.batch and not source.blockers and any(item.template for item in source.materials):
+        return source.batch.manifest_sha256
+    return None
+
+
+def can_pay_order(db: Session, order: Order, *, now: datetime) -> bool:
+    if order.product_code != SKU or not order.material_pack_manifest_sha256 or not sales_enabled(db, order.tenant_id):
+        return False
+    product = db.scalar(select(Product).where(Product.code == SKU, Product.active.is_(True)))
+    if product is None:
+        return False
+    application = db.scalar(select(Application).where(
+        Application.id == order.resource_id, Application.tenant_id == order.tenant_id,
+    ))
+    return application is not None and (
+        approved_checkout_hash(db, application, now=now) == order.material_pack_manifest_sha256
     )

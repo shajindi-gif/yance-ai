@@ -9,6 +9,8 @@ from weasyprint import HTML
 
 ExportFormat = Literal["docx", "pdf", "xlsx", "json"]
 RD_STATEMENT_KIND = "rd_project_statement"
+MATERIAL_PACK_KIND = "b1_high_tech_material_pack"
+DEDICATED_ARTIFACT_KINDS = (RD_STATEMENT_KIND, MATERIAL_PACK_KIND)
 
 
 def _xml_text(value: Any) -> str:

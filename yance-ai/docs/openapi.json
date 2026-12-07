@@ -1802,6 +1802,10 @@
             "title": "Deadline",
             "type": "string"
           },
+          "manifest_sha256": {
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
           "policy_sha256": {
             "title": "Policy Sha256",
             "type": "string"
@@ -1829,6 +1833,7 @@
           "window_id",
           "policy_version_id",
           "policy_sha256",
+          "manifest_sha256",
           "title",
           "source_url",
           "deadline"
@@ -7575,21 +7580,6 @@
         "title": "RevokeOut",
         "type": "object"
       },
-      "SignInput": {
-        "additionalProperties": false,
-        "properties": {
-          "confirmed": {
-            "const": true,
-            "title": "Confirmed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "confirmed"
-        ],
-        "title": "SignInput",
-        "type": "object"
-      },
       "SmsRequest": {
         "properties": {
           "phone": {
@@ -8315,6 +8305,27 @@
         "title": "ConsentInput",
         "type": "object"
       },
+      "app__api__routes__material_pack__SignInput": {
+        "additionalProperties": false,
+        "properties": {
+          "checksum_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Checksum Sha256",
+            "type": "string"
+          },
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmed",
+          "checksum_sha256"
+        ],
+        "title": "SignInput",
+        "type": "object"
+      },
       "app__api__routes__park_aggregates__ConsentInput": {
         "additionalProperties": false,
         "properties": {
@@ -8335,6 +8346,21 @@
           "confirmed"
         ],
         "title": "ConsentInput",
+        "type": "object"
+      },
+      "app__api__routes__rd_statement__SignInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmed"
+        ],
+        "title": "SignInput",
         "type": "object"
       }
     },
@@ -11891,6 +11917,292 @@
         "tags": [
           "material-pack"
         ]
+      },
+      "post": {
+        "operationId": "generate_api_v1_applications__application_id__material_pack_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Generate",
+        "tags": [
+          "material-pack"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/material-pack/draft": {
+      "get": {
+        "operationId": "read_draft_api_v1_applications__application_id__material_pack_draft_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Draft",
+        "tags": [
+          "material-pack"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/material-pack/{artifact_id}/download": {
+      "get": {
+        "operationId": "download_api_v1_applications__application_id__material_pack__artifact_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Download",
+        "tags": [
+          "material-pack"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/material-pack/{artifact_id}/sign": {
+      "post": {
+        "operationId": "sign_api_v1_applications__application_id__material_pack__artifact_id__sign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-API-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__api__routes__material_pack__SignInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Sign",
+        "tags": [
+          "material-pack"
+        ]
       }
     },
     "/api/v1/applications/{application_id}/milestones": {
@@ -12516,7 +12828,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SignInput"
+                "$ref": "#/components/schemas/app__api__routes__rd_statement__SignInput"
               }
             }
           },

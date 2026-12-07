@@ -934,6 +934,28 @@ export interface EvidenceMatrix {
   }>;
 }
 
+export interface MaterialPackArtifact {
+  id: string;
+  version: number;
+  checksum_sha256: string;
+  current: boolean;
+  signed_at: string | null;
+  content: {
+    blockers: string[];
+    conflicts: {metric: string; period: string}[];
+    facts: {candidate_id: string; metric: string; period: string; value: string; unit: string; source: string; quote: string}[];
+  };
+}
+
+export interface MaterialPackDraftBoard {
+  quote: {amount: string; currency: string} | null;
+  entitled: boolean;
+  can_generate: boolean;
+  can_sign: boolean;
+  projects: {id: string; name: string}[];
+  artifact: MaterialPackArtifact | null;
+}
+
 export interface MaterialPackPreview {
   batch: {
     title: string;
@@ -2157,6 +2179,26 @@ class ApiClient {
 
   async getMaterialPack(applicationId: string, signal: AbortSignal): Promise<MaterialPackPreview> {
     return this.request(`/applications/${encodeURIComponent(applicationId)}/material-pack`, {signal, cache: 'no-store'});
+  }
+
+  async getMaterialPackDraft(applicationId: string, signal: AbortSignal): Promise<MaterialPackDraftBoard> {
+    return this.request(`/applications/${encodeURIComponent(applicationId)}/material-pack/draft`, {signal, cache: 'no-store'});
+  }
+
+  async generateMaterialPack(applicationId: string, projectId: string): Promise<MaterialPackArtifact> {
+    return this.request(`/applications/${encodeURIComponent(applicationId)}/material-pack`, {
+      method: 'POST', body: JSON.stringify({project_id: projectId}),
+    });
+  }
+
+  async signMaterialPack(applicationId: string, artifact: MaterialPackArtifact): Promise<MaterialPackArtifact> {
+    return this.request(`/applications/${encodeURIComponent(applicationId)}/material-pack/${artifact.id}/sign`, {
+      method: 'POST', body: JSON.stringify({confirmed: true, checksum_sha256: artifact.checksum_sha256}),
+    });
+  }
+
+  async downloadMaterialPack(applicationId: string, artifactId: string): Promise<Blob> {
+    return this.requestBlob(`/applications/${encodeURIComponent(applicationId)}/material-pack/${artifactId}/download`);
   }
 
   async getRDStatement(applicationId: string): Promise<RDStatementBoard | null> {

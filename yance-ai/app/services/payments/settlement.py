@@ -19,6 +19,7 @@ from app.models.models import (
     Product,
 )
 from app.services.analytics.events import record_event
+from app.services.applications import material_pack
 from app.services.billing.annual_checkout import annual_order_quote, grant_annual_term
 from app.services.billing.plan_features import RESOURCE_TYPE
 
@@ -189,6 +190,14 @@ def settle_payment(
             replay = _commit_or_resolve_replay(db, event=event)
             return replay or SettlementResult(False, error_code=event.error_code)
 
+    if order.resource_type == material_pack.RESOURCE_TYPE and (
+        product.code != material_pack.SKU or not order.resource_id or not order.material_pack_manifest_sha256
+    ):
+        event.status = "rejected"
+        event.error_code = "invalid_material_pack_order_binding"
+        replay = _commit_or_resolve_replay(db, event=event)
+        return replay or SettlementResult(False, error_code=event.error_code)
+
     if order.status == "expired":
         record_event(db, tenant_id=order.tenant_id, user_id=None,
             name="payment_late_success", event_key=f"payment_late_success:{payment.id}",
@@ -211,7 +220,8 @@ def settle_payment(
                     user_id=None,
                     product_id=product.id,
                     order_id=order.id,
-                    resource_type=product.entitlement_type,
+                    resource_type=(material_pack.RESOURCE_TYPE if order.resource_type == material_pack.RESOURCE_TYPE
+                                   else product.entitlement_type),
                     resource_id=order.resource_id,
                     status="active",
                 )

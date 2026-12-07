@@ -98,3 +98,127 @@ def test_default_off_and_project_scoped_preview(monkeypatch, tmp_path):
         tampered = client.get(path, headers=owner).json()
         assert tampered["materials"] == []
         assert "存在无法唯一定位原文的材料条目" in tampered["blockers"]
+
+
+def test_pack_uses_confirmed_facts_and_requires_current_signature_and_project_entitlement(monkeypatch, tmp_path):
+    from uuid import uuid4
+
+    from sqlalchemy import select
+    from test_rd_statement import statement_document
+
+    from app.models.models import Entitlement, Order, Product
+
+    with TestClient(app) as client, SessionLocal() as db:
+        owner, company = _register(client)
+        outsider, other_company = _register(client)
+        application, project, policy = statement_fixture(db, company)
+        manifest = tmp_path / "approved.json"
+        approved_batch_fixture(db, application, policy, manifest)
+        statement_document(db, application, "２０２５年度营业收入：１２０万元", 1200000)
+        conflict = statement_document(db, application, "2025年度营业收入：123万元", 1230000)
+        brother = Company(tenant_id=application.tenant_id, name="合成其他公司")
+        db.add(brother)
+        db.flush()
+        statement_document(db, application, "2025年度营业收入：999万元", 9990000, company_id=brother.id)
+        product = db.scalar(select(Product).where(Product.code == "APPLICATION_PLAN"))
+        order = Order(tenant_id=application.tenant_id, order_no=f"test-{uuid4().hex}", product_code=product.code,
+                      amount=699, currency="CNY", resource_type="plan", resource_id=application.id, status="paid")
+        db.add(order)
+        db.flush()
+        entitlement = Entitlement(tenant_id=application.tenant_id, product_id=product.id, order_id=order.id,
+                                  resource_type="plan", resource_id=application.id, status="active")
+        db.add(entitlement)
+        db.commit()
+        for org in (company, other_company):
+            _enable(org["tenant_id"], "b1_high_tech_material_pack")
+        monkeypatch.setattr(settings, "b1_material_pack_manifest", str(manifest))
+        url = f"/api/v1/applications/{application.id}/material-pack"
+        payload = {"project_id": str(project.id)}
+        assert client.post(url, headers=owner, json={**payload, "revenue": 999}).status_code == 422
+        assert client.post(url, headers=outsider, json=payload).status_code == 404
+        assert client.post(url, headers=owner, json=payload).status_code == 403
+        order.resource_type = entitlement.resource_type = "b1_material_pack"
+        order.material_pack_manifest_sha256 = client.get(url, headers=owner).json()["batch"]["manifest_sha256"]
+        db.commit()
+        created = client.post(url, headers=owner, json=payload)
+        assert created.status_code == 200, created.text
+        original = created.json()
+        assert original["content"]["conflicts"]
+        sign = {"confirmed": True, "checksum_sha256": original["checksum_sha256"]}
+        assert client.post(f"{url}/{original['id']}/sign", headers=owner, json=sign).status_code == 409
+        conflict.status = "archived"
+        db.commit()
+        current = client.post(url, headers=owner, json=payload).json()
+        assert current["version"] == original["version"] + 1
+        assert client.post(url, headers=owner, json=payload).json()["id"] == current["id"]
+        assert {x["value"] for x in current["content"]["facts"]} == {"1200000"}
+        assert not current["content"]["conflicts"]
+        sign_url = f"{url}/{current['id']}/sign"
+        download = f"{url}/{current['id']}/download"
+        assert client.get(download, headers=owner).status_code == 409
+        assert client.post(sign_url, headers=owner, json=sign).status_code == 409
+        assert client.post(sign_url, headers=owner, json={
+            "confirmed": True, "checksum_sha256": current["checksum_sha256"],
+        }).status_code == 200
+        assert client.get(download, headers=owner).content.startswith(b"PK")
+        assert client.get(download, headers=outsider).status_code == 404
+        legacy = f"/api/v1/applications/{application.id}/artifacts/{current['id']}/download"
+        assert client.get(legacy, headers=owner).status_code == 404
+        entitlement.status = "revoked"
+        db.commit()
+        assert client.get(download, headers=owner).status_code == 403
+
+
+def test_b1_order_pins_manifest_and_settlement_grants_only_project_entitlement(monkeypatch, tmp_path):
+    from uuid import uuid4
+
+    from sqlalchemy import select
+
+    from app.models.models import Entitlement, Order, Payment
+    from app.services.payments.settlement import settle_payment
+
+    with TestClient(app) as client, SessionLocal() as db:
+        owner, company = _register(client)
+        outsider, foreign = _register(client)
+        application, _, policy = statement_fixture(db, company)
+        manifest_path = tmp_path / "reviewed.json"
+        approved_batch_fixture(db, application, policy, manifest_path)
+        monkeypatch.setattr(settings, "b1_material_pack_manifest", str(manifest_path))
+        _enable(company["tenant_id"], "b1_high_tech_material_pack")
+        _enable(foreign["tenant_id"], "b1_high_tech_material_pack")
+        base = f"/api/v1/applications/{application.id}/material-pack"
+        draft = f"{base}/draft"
+        order_path = "/api/v1/orders"
+        payload = {
+            "product_code": "APPLICATION_PLAN", "resource_id": str(application.id),
+            "client_request_id": str(uuid4()),
+        }
+        assert client.post(order_path, headers=owner, json=payload).status_code == 409
+        monkeypatch.setattr(settings, "b1_material_pack_sales_enabled", True)
+        assert client.post(order_path, headers=outsider, json=payload).status_code == 404
+        response = client.post(order_path, headers=owner, json=payload)
+        assert response.status_code == 201, response.text
+        body = response.json()
+        checkout = client.get(f"{order_path}/{body['id']}/checkout", headers=owner).json()
+        assert checkout["order"]["resource_type"] == "b1_material_pack"
+        assert checkout["can_continue"] is True
+        assert client.post(order_path, headers=owner, json=payload).json()["id"] == body["id"]
+        assert client.post(order_path, headers=owner, json={**payload, "client_request_id": str(uuid4())}).status_code == 409
+        from uuid import UUID
+        order = db.get(Order, UUID(body["id"]))
+        assert order.material_pack_manifest_sha256 == client.get(base, headers=owner).json()["batch"]["manifest_sha256"]
+        payment = Payment(tenant_id=order.tenant_id, order_id=order.id, provider="alipay", amount=order.amount,
+                          currency=order.currency, provider_trade_no=f"synthetic-{uuid4().hex}", status="pending")
+        db.add(payment)
+        db.commit()
+        callback = dict(payment=payment, provider_event_id=f"synthetic-{uuid4().hex}", event_type="test",
+                        paid_amount=order.amount, currency="CNY", payload=b"synthetic")
+        assert settle_payment(db, **callback).accepted
+        assert settle_payment(db, **callback).accepted
+        entitlement = db.scalars(select(Entitlement).where(Entitlement.order_id == order.id)).one()
+        assert entitlement.resource_type == "b1_material_pack" and entitlement.resource_id == application.id
+        assert client.get(draft, headers=owner).json()["entitled"] is True
+        manifest_data = json.loads(manifest_path.read_text())
+        manifest_path.write_text(json.dumps({**manifest_data, "materials": {}}))
+        assert client.get(draft, headers=owner).json()["entitled"] is False
+        assert client.get(f"{order_path}/{body['id']}/checkout", headers=outsider).status_code == 404
